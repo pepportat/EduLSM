@@ -24,20 +24,27 @@ public static class Flush
         tableMetaData.TotalRecordCount = memTableList.Count;
         tableMetaData.BlockCount = (int)Math.Ceiling(memTableList.Count / 10f);
 
-        var filename = GetFileName(directoryPath, tier);
-        using var stream = File.Open(filename, FileMode.Create);
-        using var writer = new BinaryWriter(stream);
-        
-        tableMetaData.DataBlockOffset = writer.BaseStream.Position;
-        var sparseIndex = FileWriter.WriteDataBlock(writer, memTableList).ToList();
+        var filename = SsTableFiles.NextPath(directoryPath, tier);
+        var temporaryName = filename + ".tmp";
+        List<SparseIndexEntries> sparseIndex;
 
-        tableMetaData.SparseIndexOffset = writer.BaseStream.Position;
-        FileWriter.WriteSparseIndex(writer, sparseIndex);
-                
-        tableMetaData.BloomFilterOffset =  writer.BaseStream.Position;
-        FileWriter.WriteBloomFilter(writer, bloomFilter);
-                
-        FileWriter.WriteFooter(writer, tableMetaData);
+        using (var stream = File.Open(temporaryName, FileMode.Create))
+        using (var writer = new BinaryWriter(stream))
+        {
+            tableMetaData.DataBlockOffset = writer.BaseStream.Position;
+            sparseIndex = FileWriter.WriteDataBlock(writer, memTableList).ToList();
+
+            tableMetaData.SparseIndexOffset = writer.BaseStream.Position;
+            FileWriter.WriteSparseIndex(writer, sparseIndex);
+
+            tableMetaData.BloomFilterOffset = writer.BaseStream.Position;
+            FileWriter.WriteBloomFilter(writer, bloomFilter);
+
+            FileWriter.WriteFooter(writer, tableMetaData);
+        }
+
+        // The file gets its real name only once it is complete. Move throws if the name is taken.
+        File.Move(temporaryName, filename);
 
         return new SsTable
         {
@@ -47,10 +54,5 @@ public static class Flush
             BloomFilter = bloomFilter,
             Footer = tableMetaData
         };
-    }
-
-    private static string GetFileName(string directoryPath, int tier)
-    {
-        return Path.Combine(directoryPath, $"t{tier}_{FileConstants.FileBaseName}_{DateTime.UtcNow:yyyyMMddHHmmss}");
     }
 }
