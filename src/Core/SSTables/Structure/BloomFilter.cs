@@ -17,7 +17,8 @@ public class BloomFilter(BitArray bits, int hashCount, int size)
     /// <returns>A boolean value indicating if a key could or is definitely not in the bitarray</returns>
     public bool MightContain(int key)
     {
-        return BloomFilterHashing.GetPositions(key, HashCount, Size).All(position => Bits[position]);
+        // A filter built from no keys has no bits, so it cannot contain anything
+        return Size > 0 && BloomFilterHashing.GetPositions(key, HashCount, Size).All(position => Bits[position]);
     }
 
     public override string ToString()

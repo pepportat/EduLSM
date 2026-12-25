@@ -37,12 +37,7 @@ public class SparseIndex(List<SparseIndexEntries> entries)
     /// <returns>A boolean value depending on if the key is in the key range or not</returns>
     public bool MightContain(int searchKey)
     {
-        if (searchKey < KeyOffsetPairs.First().Key)
-        {
-            return false;
-        }
-
-        return true;
+        return KeyOffsetPairs.Count != 0 && searchKey >= KeyOffsetPairs[0].Key;
     }
 
     public override string ToString()
