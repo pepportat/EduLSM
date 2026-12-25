@@ -3,6 +3,7 @@ using Core.Compaction;
 using Core.MemTables;
 using Core.MemTables.RedBlackTree.VisualizerHelpers;
 using Core.SSTables;
+using Core.SSTables.IoHelpers;
 using Core.SSTables.Structure;
 using Core.SSTables.VisualizerHelpers;
 
@@ -15,11 +16,13 @@ public sealed class LsmEngine
 {
     private readonly string _dataPath;
     private readonly IMemTable _memTable;
+    private readonly ICompactionStrategy _strategy;
 
-    public LsmEngine(string dataPath, int memTableLimit, IMemTable memTable)
+    public LsmEngine(string dataPath, int memTableLimit, IMemTable memTable, ICompactionStrategy strategy)
     {
         _dataPath = dataPath;
         _memTable = memTable;
+        _strategy = strategy;
         MemTableLimit = memTableLimit;
 
         Directory.CreateDirectory(dataPath);
@@ -33,8 +36,8 @@ public sealed class LsmEngine
     /// <summary>Live SSTables in search order, newest data first</summary>
     public IReadOnlyList<SsTable> Tables { get; private set; } = [];
 
-    /// <summary>The next tier to compact, or null when there is nothing to do</summary>
-    public int? PendingCompaction { get; private set; }
+    /// <summary>The next merge, or null when there is nothing to do</summary>
+    public CompactionPlan? PendingCompaction { get; private set; }
 
     public List<MemTableStep> Put(int key, string value)
     {
@@ -73,20 +76,33 @@ public sealed class LsmEngine
         return table;
     }
 
-    public CompactionResult Compact(int tier)
+    public CompactionResult Compact(CompactionPlan plan)
     {
-        // The three oldest, the same ones the compacter picks. Their files are gone afterwards, so keep them for the UI.
-        var inputs = Tables.Where(t => t.Tier == tier).TakeLast(3).ToList();
-        var (output, keySources) = SsTableCompacter.CompactFiles(_dataPath, tier);
+        var runs = plan.Inputs.Select(t => DataBlockIterator.ReadEntries(PathOf(t))).ToList();
+        var merged = Merger.Merge(runs, plan.KeepTombstones);
+
+        // Write first, delete after: a crash in between leaves extra files, never missing data
+        var output = merged.Count == 0
+            ? null
+            : SSTables.Flush.FlushMemTable(merged.Select(m => m.Entry), _dataPath, tier: plan.OutputTier);
+
+        // Oldest first, so a crash halfway never leaves an old value without the newer one that hides it
+        foreach (var input in plan.Inputs.Reverse())
+        {
+            File.Delete(PathOf(input));
+        }
 
         Refresh();
-        return new CompactionResult(inputs, output.FileName, keySources);
+        var keySources = merged.ToDictionary(m => m.Entry.Key, m => plan.Inputs[m.Run].FileName);
+        return new CompactionResult(plan.Inputs, output?.FileName, keySources);
     }
+
+    private string PathOf(SsTable table) => Path.Combine(_dataPath, table.FileName);
 
     private void Refresh()
     {
         Tables = ReadAllSsTables.ReadAllTables(_dataPath);
-        PendingCompaction = TierMonitor.NeedsCompaction(_dataPath).Cast<int?>().FirstOrDefault();
+        PendingCompaction = _strategy.Plan(Tables);
     }
 
     private void ThrowIfFull()

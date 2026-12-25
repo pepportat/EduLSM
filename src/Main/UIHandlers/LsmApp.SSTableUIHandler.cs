@@ -319,7 +319,7 @@ public partial class LsmApp
             Font,
             () =>
             {
-                var result = _engine.Compact(_engine.PendingCompaction!.Value);
+                var result = _engine.Compact(_engine.PendingCompaction!);
                 _compactionVisualizerData = new CompactionVisualizerData(result);
             }
         );

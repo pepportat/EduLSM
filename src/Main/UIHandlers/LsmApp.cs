@@ -1,5 +1,6 @@
 using Bogus;
 using Core.Common;
+using Core.Compaction;
 using Core.Engine;
 using Core.MemTables.RedBlackTree;
 using Core.MemTables.RedBlackTree.VisualizerHelpers;
@@ -23,7 +24,7 @@ public partial class LsmApp
         SsTablesSearchResults = [];
         Faker = new Faker();
         _dataPath = Path.Combine(programOptions.DataPath, FileConstants.DataDirectoryName);
-        _engine = new LsmEngine(_dataPath, programOptions.MaxMemTableCount, new RedBlackTree());
+        _engine = new LsmEngine(_dataPath, programOptions.MaxMemTableCount, new RedBlackTree(), new TieredStrategy());
     }
 
     private void Search()

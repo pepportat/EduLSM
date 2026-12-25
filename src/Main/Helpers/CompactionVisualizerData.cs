@@ -9,14 +9,14 @@ public class CompactionVisualizerData
 {
     public CompactionVisualizerData(CompactionResult result)
     {
-        CompactedTables = result.Inputs;
+        CompactedTables = result.Inputs.ToList();
         CompactionResultFileName = result.OutputFileName;
         KeySources = result.KeySources;
         SsTableColors = Choose(ColorList.Colors, 3).ToList();
     }
 
     public List<SsTable> CompactedTables { get; }
-    public string CompactionResultFileName { get; }
+    public string? CompactionResultFileName { get; }
 
     private Dictionary<int, string> KeySources { get; }
     private List<Color> SsTableColors { get; }
@@ -25,7 +25,7 @@ public class CompactionVisualizerData
 
     public Color KeyColor(int key)
     {
-        var keySource = Path.GetFileName(KeySources[key]);
+        var keySource = KeySources[key];
         
         var sourceSsTable = CompactedTables.First(s => s.FileName == keySource);
         

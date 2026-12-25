@@ -1,3 +1,4 @@
+using Core.Compaction;
 using Core.Engine;
 using Core.MemTables.RedBlackTree;
 
@@ -5,7 +6,7 @@ namespace Core.Tests;
 
 public class EngineTests
 {
-    private static LsmEngine Open(TempFolder folder) => new(folder.Path, memTableLimit: 10, new RedBlackTree());
+    private static LsmEngine Open(TempFolder folder) => new(folder.Path, memTableLimit: 10, new RedBlackTree(), new TieredStrategy());
 
     /// <summary>
     /// Random writes, deletes, flushes, compactions and restarts must never change what a lookup returns
@@ -54,5 +55,24 @@ public class EngineTests
             var probe = random.Next(65);
             Assert.Equal(expected.GetValueOrDefault(probe), engine.Get(probe).Value);
         }
+    }
+
+    [Fact]
+    public void Merge_with_no_keys_left_writes_no_file()
+    {
+        using var folder = new TempFolder();
+        var engine = Open(folder);
+
+        for (var i = 0; i < 3; i++)
+        {
+            engine.Delete(5);
+            engine.Flush();
+        }
+
+        var result = engine.Compact(engine.PendingCompaction!);
+
+        Assert.Null(result.OutputFileName);
+        Assert.Empty(engine.Tables);
+        Assert.Empty(Directory.GetFiles(folder.Path));
     }
 }
