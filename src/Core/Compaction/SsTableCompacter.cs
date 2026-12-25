@@ -2,7 +2,6 @@
 using Core.SSTables;
 using Core.SSTables.IoHelpers;
 using Core.SSTables.Structure;
-using static Core.Common.FileNameHelpers;
 
 namespace Core.Compaction;
 
@@ -21,12 +20,11 @@ public static class SsTableCompacter
 
     private static IEnumerable<string> GetAllFilesInTier(string directoryPath, int tier)
     {
-        var files = Directory.EnumerateFiles(directoryPath, $"*{FileConstants.FileBaseName}*", SearchOption.AllDirectories);
-        var chunks = files.ToLookup(f =>
-            GetSsTableFileTier(Path.GetFileName(f))
-        );
-        
-        return chunks[tier].Order().TakeLast(3);
+        return SsTableFiles.List(directoryPath)
+            .Where(f => f.Tier == tier)
+            .OrderBy(f => f.WrittenAt)
+            .TakeLast(3)
+            .Select(f => f.FullPath);
     }
     
     private static (SsTable compactedTable, Dictionary<int, string> visualizerDictionary) CompactTier(List<string> fileNames, string directoryPath)

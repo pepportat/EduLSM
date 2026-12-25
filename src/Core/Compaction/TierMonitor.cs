@@ -1,5 +1,4 @@
-﻿using Core.Common;
-using static Core.Common.FileNameHelpers;
+﻿using Core.SSTables;
 
 namespace Core.Compaction;
 
@@ -8,8 +7,7 @@ public static class TierMonitor
     public static List<int> NeedsCompaction(string directoryPath)
     {
         var tiers = new List<int>();
-        var files = Directory.EnumerateFiles(directoryPath, $"*{FileConstants.FileBaseName}*", SearchOption.AllDirectories);
-        var chunks = files.ToLookup(f => GetSsTableFileTier(Path.GetFileName(f)));
+        var chunks = SsTableFiles.List(directoryPath).ToLookup(f => f.Tier);
 
         var tier1Count = chunks[1].Count();
         var tier2Count = chunks[2].Count();

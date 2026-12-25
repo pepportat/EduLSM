@@ -71,14 +71,37 @@ public static class FileReader
     /// <returns>File metadata</returns>
     public static MetaData ReadFooter(BinaryReader reader)
     {
-        reader.BaseStream.Seek( -MetaData.ByteLenght, SeekOrigin.End);
+        var footerOffset = reader.BaseStream.Length - MetaData.ByteLenght;
 
-        return new MetaData {
+        if (footerOffset < 0)
+        {
+            throw NotAnSsTable(reader);
+        }
+
+        reader.BaseStream.Position = footerOffset;
+
+        var footer = new MetaData {
             DataBlockOffset = reader.ReadInt64(),
             BloomFilterOffset = reader.ReadInt64(),
             SparseIndexOffset = reader.ReadInt64(),
             BlockCount = reader.ReadInt32(),
             TotalRecordCount = reader.ReadInt32()
         };
+
+        if (footer.DataBlockOffset != 0
+            || footer.SparseIndexOffset < footer.DataBlockOffset
+            || footer.BloomFilterOffset < footer.SparseIndexOffset
+            || footerOffset < footer.BloomFilterOffset)
+        {
+            throw NotAnSsTable(reader);
+        }
+
+        return footer;
+    }
+
+    private static InvalidDataException NotAnSsTable(BinaryReader reader)
+    {
+        var fileName = (reader.BaseStream as FileStream)?.Name;
+        return new InvalidDataException($"SSTable file is incomplete or damaged: {fileName}");
     }
 }

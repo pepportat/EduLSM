@@ -1,6 +1,5 @@
 ﻿using Core.Common;
 using Core.SSTables.IoOperations;
-using Core.SSTables.Structure;
 
 namespace Core.SSTables.IoHelpers;
 
@@ -23,11 +22,10 @@ public class DataBlockIterator : IDisposable
         FileStream = File.OpenRead(FilePath);
         Reader = new BinaryReader(FileStream);
 
-        Reader.BaseStream.Seek(-MetaData.ByteLenght, SeekOrigin.End);
+        var footer = FileReader.ReadFooter(Reader);
 
-        StartOffset = Reader.ReadInt64();
-        Reader.BaseStream.Position += 8;
-        EndOffset = Reader.ReadInt64();
+        StartOffset = footer.DataBlockOffset;
+        EndOffset = footer.SparseIndexOffset;
 
         Reader.BaseStream.Position = StartOffset;
     }
