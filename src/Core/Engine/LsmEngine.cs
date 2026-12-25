@@ -3,9 +3,7 @@ using Core.Compaction;
 using Core.MemTables;
 using Core.MemTables.RedBlackTree.VisualizerHelpers;
 using Core.SSTables;
-using Core.SSTables.IoHelpers;
 using Core.SSTables.Structure;
-using Core.SSTables.VisualizerHelpers;
 
 namespace Core.Engine;
 
@@ -70,7 +68,7 @@ public sealed class LsmEngine
             throw new InvalidOperationException("The memtable is empty.");
         }
 
-        var table = SSTables.Flush.FlushMemTable(_memTable.GetSorted(), _dataPath);
+        var table = SsTableWriter.Write(_memTable.GetSorted(), _dataPath, tier: 1);
         _memTable.Clear();
         Refresh();
         return table;
@@ -78,13 +76,13 @@ public sealed class LsmEngine
 
     public CompactionResult Compact(CompactionPlan plan)
     {
-        var runs = plan.Inputs.Select(t => DataBlockIterator.ReadEntries(PathOf(t))).ToList();
+        var runs = plan.Inputs.Select(t => SsTableReader.ReadEntries(PathOf(t))).ToList();
         var merged = Merger.Merge(runs, plan.KeepTombstones);
 
         // Write first, delete after: a crash in between leaves extra files, never missing data
         var output = merged.Count == 0
             ? null
-            : SSTables.Flush.FlushMemTable(merged.Select(m => m.Entry), _dataPath, tier: plan.OutputTier);
+            : SsTableWriter.Write(merged.Select(m => m.Entry), _dataPath, tier: plan.OutputTier);
 
         // Oldest first, so a crash halfway never leaves an old value without the newer one that hides it
         foreach (var input in plan.Inputs.Reverse())
@@ -101,7 +99,7 @@ public sealed class LsmEngine
 
     private void Refresh()
     {
-        Tables = ReadAllSsTables.ReadAllTables(_dataPath);
+        Tables = SsTableReader.ReadAll(_dataPath);
         PendingCompaction = _strategy.Plan(Tables);
     }
 

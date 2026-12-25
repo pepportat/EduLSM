@@ -1,6 +1,4 @@
-﻿using Core.MemTables.RedBlackTree.VisualizerHelpers;
-
-namespace Core.SSTables.Structure;
+﻿namespace Core.SSTables.Structure;
 
 public class MetaData
 {
@@ -8,6 +6,11 @@ public class MetaData
     /// Lenght of Metadata block in the file
     /// </summary>
     public const int ByteLenght = 32;
+
+    /// <summary>
+    /// Entries covered by one sparse index entry
+    /// </summary>
+    public const int EntriesPerBlock = 10;
     
     /// <summary>
     /// Offset where the DataBlock starts

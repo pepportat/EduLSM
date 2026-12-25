@@ -16,7 +16,7 @@ public static class FileWriter
     public static IEnumerable<SparseIndexEntries> WriteDataBlock(BinaryWriter writer,
         IEnumerable<Kvp> memTable)
     {
-        var chunks = memTable.Chunk(10);
+        var chunks = memTable.Chunk(MetaData.EntriesPerBlock);
         var sparseIndex = new List<SparseIndexEntries>();
         foreach (var chunk in chunks)
         {

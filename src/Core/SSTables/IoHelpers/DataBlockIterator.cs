@@ -1,4 +1,4 @@
-﻿using Core.Common;
+using Core.Common;
 using Core.SSTables.IoOperations;
 
 namespace Core.SSTables.IoHelpers;
@@ -47,26 +47,14 @@ public class DataBlockIterator : IDisposable
         var value = Reader.ReadString();
         var isTombstone = Reader.ReadBoolean();
 
-        result = new(key, value, isTombstone);
+        result = new Kvp(key, value, isTombstone);
         return true;
-    }
-
-    /// <summary>
-    /// Streams the entries of a file one at a time, and closes the file at the end
-    /// </summary>
-    public static IEnumerable<Kvp> ReadEntries(string filePath)
-    {
-        using var iterator = new DataBlockIterator(filePath);
-
-        while (iterator.Next(out var entry))
-        {
-            yield return entry!;
-        }
     }
 
     public void Dispose()
     {
         FileStream.Dispose();
         Reader.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

@@ -21,7 +21,6 @@ public partial class LsmApp
     private const int RowHeight = 22;
     private const int SectionPadding = 10;
     private const int BitCellSize = 10;
-    private const int SparseSampleInterval = 10;
     
     private List<SearchResult> SsTablesSearchResults { get; set; }
     
@@ -295,9 +294,9 @@ public partial class LsmApp
                 {
                     var lineX = x + SectionPadding / 2f;
                     var lineYStart = targetY - (RowHeight + 1) / 2f;
-                    var lineYEnd = targetY + (SparseSampleInterval - 0.5f) * (RowHeight + 1);
+                    var lineYEnd = targetY + (MetaData.EntriesPerBlock - 0.5f) * (RowHeight + 1);
 
-                    if (dataBlock.Count - SparseSampleInterval < dataRowIndex)
+                    if (dataBlock.Count - MetaData.EntriesPerBlock < dataRowIndex)
                     {
                         var numRowsToInclude = dataBlock.Count - dataRowIndex - 0.5f;
                         lineYEnd = targetY + numRowsToInclude * (RowHeight + 1);
