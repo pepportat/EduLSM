@@ -1,15 +1,18 @@
 using Core.Common;
-using Core.MemTables.RedBlackTree.VisualizerHelpers;
 
 namespace Core.MemTables;
 
 public interface IMemTable
 {
     int Count { get; }
-    (bool result, List<MemTableStep> steps) Add(int key, string value);
-    (bool result, List<MemTableStep> steps) Remove(int key);
-    (Kvp? entry, List<MemTableStep> steps) Get(int key);
+    void Add(int key, string value);
+    void Remove(int key);
+
+    /// <summary>
+    /// Returns the entry, which may be a tombstone, or null when the memtable has never seen the key
+    /// </summary>
+    Kvp? Get(int key);
+
     IEnumerable<Kvp> GetSorted();
-    Dictionary<int, NodeSnapshot> GetLayout();
     void Clear();
 }

@@ -25,7 +25,7 @@ public partial class LsmApp
         Zoom = 1.0f
     };
     
-    private List<MemTableStep> Steps { get; set; }
+    private List<MemTableStep> Steps => _recorder.Steps;
     private Faker Faker { get; set; }
     
     public void DrawMemTable()
@@ -108,7 +108,8 @@ public partial class LsmApp
                 return;
             }
             
-            Steps = _engine.Delete(int.Parse(UiState.Input));
+            Steps.Clear();
+            _engine.Delete(int.Parse(UiState.Input));
             UiState.CurrentStepIndex = 0;
             UiState.Input = "";
         }
@@ -139,7 +140,8 @@ public partial class LsmApp
 
             var value = Faker.Random.Word();
             
-            Steps = _engine.Put(int.Parse(UiState.Input), value[..Math.Min(value.Length, 16)]);
+            Steps.Clear();
+            _engine.Put(int.Parse(UiState.Input), value[..Math.Min(value.Length, 16)]);
             UiState.CurrentStepIndex = 0;
             UiState.Input = "";
         }
@@ -171,7 +173,7 @@ public partial class LsmApp
         {
             if (currentStep is { Key: not null })
             {
-                var layout = currentStep.Layout!.OffsetLayout(UIState.LeftPanelWidth, UiState.ScreenMiddleX);
+                var layout = TreeLayout.Place(currentStep.Tree).OffsetLayout(UIState.LeftPanelWidth, UiState.ScreenMiddleX);
                 
                 if (layout.TryGetValue(currentStep.Key.Value, out var nodeCord))
                 {
@@ -188,7 +190,7 @@ public partial class LsmApp
     {
         if (TryGetCurrentStep(out var currentStep))
         {
-            var layout = currentStep.Layout;
+            var layout = TreeLayout.Place(currentStep.Tree);
             
             DrawTreeInternal(layout.OffsetLayout(UIState.LeftPanelWidth, UiState.ScreenMiddleX));
         }
@@ -196,7 +198,7 @@ public partial class LsmApp
 
     private void DrawTreeInternal(Dictionary<int, NodeSnapshot> layout)
     {
-        foreach (var kv in layout.Where(node => node.Value.ParentKey != -1))
+        foreach (var kv in layout.Where(node => node.Value.ParentKey is not null))
         {
             DrawEdges(kv.Value, layout);
         }
@@ -235,7 +237,7 @@ public partial class LsmApp
     private void DrawEdges(NodeSnapshot node, Dictionary<int, NodeSnapshot> layout)
     {
         var start = node.Position;
-        var end = layout[node.ParentKey].Position;
+        var end = layout[node.ParentKey!.Value].Position;
 
         DrawLineEx(
             start,
@@ -256,7 +258,7 @@ public partial class LsmApp
             () =>
             {
                 _engine.Flush();
-                Steps = [];
+                Steps.Clear();
             }
         );
         

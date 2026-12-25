@@ -1,7 +1,6 @@
 using Core.Common;
 using Core.Compaction;
 using Core.MemTables;
-using Core.MemTables.RedBlackTree.VisualizerHelpers;
 using Core.SSTables;
 using Core.SSTables.Structure;
 
@@ -37,28 +36,28 @@ public sealed class LsmEngine
     /// <summary>The next merge, or null when there is nothing to do</summary>
     public CompactionPlan? PendingCompaction { get; private set; }
 
-    public List<MemTableStep> Put(int key, string value)
+    public void Put(int key, string value)
     {
         ThrowIfFull();
-        return _memTable.Add(key, value).steps;
+        _memTable.Add(key, value);
     }
 
-    public List<MemTableStep> Delete(int key)
+    public void Delete(int key)
     {
         ThrowIfFull();
-        return _memTable.Remove(key).steps;
+        _memTable.Remove(key);
     }
 
     public LookupResult Get(int key)
     {
-        var (entry, steps) = _memTable.Get(key);
+        var entry = _memTable.Get(key);
         var probes = Search.SearchKey(key, _dataPath).ToList();
 
         // The memtable is newer than any file, and the files are searched newest first
         var newest = entry ?? probes.Select(p => p.KeyValuePair).FirstOrDefault(kvp => kvp is not null);
         var value = newest is null || newest.IsTombStoned ? null : newest.Value;
 
-        return new LookupResult(value, probes, steps);
+        return new LookupResult(value, probes);
     }
 
     public SsTable Flush()

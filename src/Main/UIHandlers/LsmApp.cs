@@ -15,22 +15,22 @@ public partial class LsmApp
     public Font Font { get; set; }
 
     private readonly LsmEngine _engine;
+    private readonly StepRecorder _recorder = new();
     private readonly string _dataPath;
 
     public LsmApp(UIState uiState, ProgramOptions programOptions)
     {
         UiState = uiState;
-        Steps = [];
         SsTablesSearchResults = [];
         Faker = new Faker();
         _dataPath = Path.Combine(programOptions.DataPath, FileConstants.DataDirectoryName);
-        _engine = new LsmEngine(_dataPath, programOptions.MaxMemTableCount, new RedBlackTree(), new TieredStrategy());
+        _engine = new LsmEngine(_dataPath, programOptions.MaxMemTableCount, new RedBlackTree(_recorder), new TieredStrategy());
     }
 
     private void Search()
     {
+        _recorder.Steps.Clear();
         var result = _engine.Get(int.Parse(UiState.Input));
-        Steps = result.Steps;
         SsTablesSearchResults = result.Probes;
     }
 

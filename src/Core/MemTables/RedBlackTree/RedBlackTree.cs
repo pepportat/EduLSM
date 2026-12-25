@@ -1,4 +1,3 @@
-using System.Numerics;
 using Core.Common;
 using Core.MemTables.RedBlackTree.VisualizerHelpers;
 
@@ -6,13 +5,16 @@ namespace Core.MemTables.RedBlackTree;
 
 public class RedBlackTree : IMemTable
 {
+    private readonly ITreeTrace? _trace;
     private readonly RedBlackNode _nil;
     private RedBlackNode _root;
 
     public int Count { get; private set; }
 
-    public RedBlackTree()
+    /// <param name="trace">Told about every step, or null when nobody is watching</param>
+    public RedBlackTree(ITreeTrace? trace = null)
     {
+        _trace = trace;
         _nil = RedBlackNode.CreateNil();
         _nil.Left =  _nil;
         _nil.Right = _nil;
@@ -23,64 +25,61 @@ public class RedBlackTree : IMemTable
     
     private bool IsNil(RedBlackNode node) => node == _nil;
     
-    public (bool result, List<MemTableStep> steps) Add(int key, string value)
+    public void Add(int key, string value)
     {
-        var steps = new List<MemTableStep> {new(StepKind.InsertStart, $"Begin insert for [{key}]", null, GetLayout())};
+        _trace?.OnStep(new MemTableStep(StepKind.InsertStart, $"Begin insert for [{key}]", null, Snapshot()));
 
-        AddInternal(key, value, steps);
-        
-        return (true, steps);
+        AddInternal(key, value);
     }
     
-    public (bool result, List<MemTableStep> steps) Remove(int key)
+    public void Remove(int key)
     {
-        List<MemTableStep> steps = [new(StepKind.DeleteStart, $"Begin remove for [{key}]", null, GetLayout())];
+        _trace?.OnStep(new MemTableStep(StepKind.DeleteStart, $"Begin remove for [{key}]", null, Snapshot()));
 
-        var searchNode = FindNode(key, steps);
+        var searchNode = FindNode(key);
 
         //key not found
         if (IsNil(searchNode))
         {
-            steps.Add(new MemTableStep(StepKind.DeleteNotFound, $"[{key}] not found", null, GetLayout()));
-            steps.Add(new MemTableStep(StepKind.InsertStart, $"Begin insert for [{key}]", null, GetLayout()));
-            AddInternal(key, "", steps, true);
-            return (false, steps);
+            _trace?.OnStep(new MemTableStep(StepKind.DeleteNotFound, $"[{key}] not found", null, Snapshot()));
+            _trace?.OnStep(new MemTableStep(StepKind.InsertStart, $"Begin insert for [{key}]", null, Snapshot()));
+            AddInternal(key, "", true);
+            return;
         }
 
         //already deleted
         if (searchNode.IsTombstone)
         {
-            steps.Add(new MemTableStep(StepKind.DeleteAlreadyTombstoned, $"[{key}] already tombstoned", searchNode.Key, GetLayout()));
-            return (true, steps);
+            _trace?.OnStep(new MemTableStep(StepKind.DeleteAlreadyTombstoned, $"[{key}] already tombstoned", searchNode.Key, Snapshot()));
+            return;
         }
         
         //mark as tombstone
         searchNode.IsTombstone = true;
         searchNode.Value = "";
-        steps.Add(new MemTableStep(StepKind.DeleteTombstone, $"Mark [{key}] as tombstone", searchNode.Key, GetLayout()));
-        return (true, steps);
+        _trace?.OnStep(new MemTableStep(StepKind.DeleteTombstone, $"Mark [{key}] as tombstone", searchNode.Key, Snapshot()));
     }
 
-    public (Kvp? entry, List<MemTableStep> steps) Get(int key)
+    public Kvp? Get(int key)
     {
-        List<MemTableStep> steps = [new(StepKind.SearchStart, $"Begin search for [{key}]", null, GetLayout())];
+        _trace?.OnStep(new MemTableStep(StepKind.SearchStart, $"Begin search for [{key}]", null, Snapshot()));
         
-        var sNode = FindNode(key, steps);
+        var sNode = FindNode(key);
 
         if (IsNil(sNode))
         {
-            steps.Add(new MemTableStep(StepKind.SearchMiss, $"[{key}] not found", null, GetLayout()));
-            return (null, steps);
+            _trace?.OnStep(new MemTableStep(StepKind.SearchMiss, $"[{key}] not found", null, Snapshot()));
+            return null;
         }
         
         if (!sNode.IsTombstone)
         {
-            steps.Add(new MemTableStep(StepKind.SearchHit, $"[{key}] found - value: {sNode.Value}", sNode.Key, GetLayout()));
-            return (ToKvp(sNode), steps);
+            _trace?.OnStep(new MemTableStep(StepKind.SearchHit, $"[{key}] found - value: {sNode.Value}", sNode.Key, Snapshot()));
+            return ToKvp(sNode);
         }
 
-        steps.Add(new MemTableStep(StepKind.SearchHit, $"[{key}] found as tombstone - value: {sNode.Value}", sNode.Key, GetLayout()));
-        return (ToKvp(sNode), steps);
+        _trace?.OnStep(new MemTableStep(StepKind.SearchHit, $"[{key}] found as tombstone - value: {sNode.Value}", sNode.Key, Snapshot()));
+        return ToKvp(sNode);
     }
 
     private static Kvp ToKvp(RedBlackNode node) => new(node.Key, node.Value, node.IsTombstone);
@@ -94,47 +93,23 @@ public class RedBlackTree : IMemTable
         return sortedList;
     }
 
-    public Dictionary<int, NodeSnapshot> GetLayout()
+    /// <summary>
+    /// Copies the tree's shape, in key order
+    /// </summary>
+    private List<TreeNode> Snapshot()
     {
-        if (IsNil(_root)) return new Dictionary<int, NodeSnapshot>();
+        var nodes = new List<TreeNode>(Count);
+        Visit(_root, 0);
+        return nodes;
 
-        const float siblingDistance = 30f;
-        const float levelDistance = 80f;
-
-        var xPos = new Dictionary<RedBlackNode, float>();
-        var depths = new Dictionary<RedBlackNode, int>();
-        var result = new Dictionary<int, NodeSnapshot>();
-        int index = 0;
-
-        CalculateXs(_root, 0);
-
-        float rootX = xPos[_root];
-        foreach (var kvp in xPos)
-        {
-            var node = kvp.Key;
-            result[node.Key] = new NodeSnapshot(
-                node.Key,
-                node.Value,
-                node.Color,
-                new Vector2(kvp.Value - rootX, (depths[node] + 1) * levelDistance),
-                node.IsTombstone,
-                node.Parent.Key
-            );
-        }
-
-        return result;
-
-        void CalculateXs(RedBlackNode node, int depth)
+        void Visit(RedBlackNode node, int depth)
         {
             if (IsNil(node)) return;
-            
-            depths[node] = depth;
-            
-            CalculateXs(node.Left, depth + 1);
-            
-            xPos[node] = index++ * siblingDistance;
 
-            CalculateXs(node.Right, depth + 1);
+            Visit(node.Left, depth + 1);
+            nodes.Add(new TreeNode(node.Key, node.Value, node.Color, node.IsTombstone,
+                IsNil(node.Parent) ? null : node.Parent.Key, depth));
+            Visit(node.Right, depth + 1);
         }
     }
 
@@ -144,7 +119,7 @@ public class RedBlackTree : IMemTable
         _root = _nil;
     }
 
-    private void AddInternal(int key, string value, List<MemTableStep> steps, bool tombstone = false)
+    private void AddInternal(int key, string value, bool tombstone = false)
     {
         var searchNode = _root;
         var parent = _nil;
@@ -160,12 +135,12 @@ public class RedBlackTree : IMemTable
                 {
                     searchNode.IsTombstone = false;
                     searchNode.Value = value;
-                    steps.Add(new MemTableStep(StepKind.InsertDuplicateUpdate, $"[{key}] tombstone cleared", key, GetLayout()));
+                    _trace?.OnStep(new MemTableStep(StepKind.InsertDuplicateUpdate, $"[{key}] tombstone cleared", key, Snapshot()));
                 }
                 else
                 {
                     searchNode.Value = value;
-                    steps.Add(new MemTableStep(StepKind.InsertDuplicateUpdate, $"[{key}] updated in place", key, GetLayout()));
+                    _trace?.OnStep(new MemTableStep(StepKind.InsertDuplicateUpdate, $"[{key}] updated in place", key, Snapshot()));
                 }
                 
                 return;
@@ -174,12 +149,12 @@ public class RedBlackTree : IMemTable
             parent = searchNode;
             if (comparison > 0)
             {
-                steps.Add(new MemTableStep(StepKind.InsertTraverse, $"{key} > {searchNode.Key} -> Go right", searchNode.Key, GetLayout()));
+                _trace?.OnStep(new MemTableStep(StepKind.InsertTraverse, $"{key} > {searchNode.Key} -> Go right", searchNode.Key, Snapshot()));
                 searchNode = searchNode.Right;
             }
             else
             {
-                steps.Add(new MemTableStep(StepKind.InsertTraverse, $"{key} < {searchNode.Key} -> Go left", searchNode.Key, GetLayout()));
+                _trace?.OnStep(new MemTableStep(StepKind.InsertTraverse, $"{key} < {searchNode.Key} -> Go left", searchNode.Key, Snapshot()));
                 searchNode = searchNode.Left;
             }
         }
@@ -199,20 +174,20 @@ public class RedBlackTree : IMemTable
         if (IsNil(parent))
         {
             _root = newNode;
-            steps.Add(new MemTableStep(StepKind.InsertAttach, $"Attach [{key}] to root", key, GetLayout()));
+            _trace?.OnStep(new MemTableStep(StepKind.InsertAttach, $"Attach [{key}] to root", key, Snapshot()));
         }
         else if (key.CompareTo(parent.Key) < 0)
         {
             parent.Left = newNode;
-            steps.Add(new MemTableStep(StepKind.InsertAttach, $"Attach [{key}] to left of [{parent.Key}]", key, GetLayout()));
+            _trace?.OnStep(new MemTableStep(StepKind.InsertAttach, $"Attach [{key}] to left of [{parent.Key}]", key, Snapshot()));
         }
         else
         {
             parent.Right = newNode;
-            steps.Add(new MemTableStep(StepKind.InsertAttach, $"Attach [{key}] to right of [{parent.Key}]", key, GetLayout()));
+            _trace?.OnStep(new MemTableStep(StepKind.InsertAttach, $"Attach [{key}] to right of [{parent.Key}]", key, Snapshot()));
         }
         
-        InsertFixup(newNode, steps);
+        InsertFixup(newNode);
         Count++;
     }
     
@@ -230,7 +205,7 @@ public class RedBlackTree : IMemTable
         InOrder(node.Right, list);
     }
 
-    private void InsertFixup(RedBlackNode node, List<MemTableStep> steps)
+    private void InsertFixup(RedBlackNode node)
     {
         while (node.Parent.Color == NodeColor.Red)
         {
@@ -239,16 +214,16 @@ public class RedBlackTree : IMemTable
             
             if (uncle.Color == NodeColor.Red) //Case 1: uncle is RED
             {
-                steps.Add(new MemTableStep(StepKind.FixupCase, $"Case 1{(pLeft ? "" : "m")}: Uncle RED — recolour parent/uncle BLACK, grandparent RED", node.Parent.Parent.Key, GetLayout()));
+                _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 1{(pLeft ? "" : "m")}: Uncle RED — recolour parent/uncle BLACK, grandparent RED", node.Parent.Parent.Key, Snapshot()));
                 
                 node.Parent.Color = NodeColor.Black;
-                steps.Add(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, GetLayout()));
+                _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, Snapshot()));
                 
                 uncle.Color = NodeColor.Black;
-                steps.Add(new MemTableStep(StepKind.Recolor, $"Recolor uncle [{uncle.Key}]:->BLACK", uncle.Key, GetLayout()));
+                _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor uncle [{uncle.Key}]:->BLACK", uncle.Key, Snapshot()));
                 
                 node.Parent.Parent.Color = NodeColor.Red;
-                steps.Add(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}]:->RED", node.Parent.Parent.Key, GetLayout()));
+                _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}]:->RED", node.Parent.Parent.Key, Snapshot()));
                 
                 node = node.Parent.Parent;
             }
@@ -259,48 +234,48 @@ public class RedBlackTree : IMemTable
                     if (node == node.Parent.Right)
                     {
                         node = node.Parent;
-                        steps.Add(new MemTableStep(StepKind.FixupCase, $"Case 2a: node is right child — left-rotate parent [{node.Key}]", node.Key, GetLayout()));
-                        RotateLeft(node, steps);
+                        _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 2a: node is right child — left-rotate parent [{node.Key}]", node.Key, Snapshot()));
+                        RotateLeft(node);
                     }
                     
-                    steps.Add(new MemTableStep(StepKind.FixupCase, $"Case 3a: Left-line — recolour + right-rotate grandparent [{node.Parent.Parent.Key}]", node.Parent.Parent.Key, GetLayout()));
+                    _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 3a: Left-line — recolour + right-rotate grandparent [{node.Parent.Parent.Key}]", node.Parent.Parent.Key, Snapshot()));
                     
                     
                     
                     node.Parent.Color = NodeColor.Black;
-                    steps.Add(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, GetLayout()));
+                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, Snapshot()));
                     
                     node.Parent.Parent.Color = NodeColor.Red;
-                    steps.Add(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}]:->RED", node.Parent.Parent.Key, GetLayout()));
+                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}]:->RED", node.Parent.Parent.Key, Snapshot()));
                     
-                    RotateRight(node.Parent.Parent, steps);
+                    RotateRight(node.Parent.Parent);
                 }
                 else // Case: Parent is the right child
                 {
                     if (node == node.Parent.Left)
                     {
                         node = node.Parent;
-                        steps.Add(new MemTableStep(StepKind.FixupCase, $"Case 2b: node is left child — right-rotate parent [{node.Key}]", node.Key, GetLayout()));
-                        RotateRight(node, steps);
+                        _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 2b: node is left child — right-rotate parent [{node.Key}]", node.Key, Snapshot()));
+                        RotateRight(node);
                     }
                     
-                    steps.Add(new MemTableStep(StepKind.FixupCase, $"Case 3b: Right-line — recolour + left-rotate grandparent [{node.Parent.Parent.Key}]", node.Parent.Parent.Key, GetLayout()));
+                    _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 3b: Right-line — recolour + left-rotate grandparent [{node.Parent.Parent.Key}]", node.Parent.Parent.Key, Snapshot()));
                     
                     node.Parent.Color = NodeColor.Black;
-                    steps.Add(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, GetLayout()));
+                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, Snapshot()));
                     
                     node.Parent.Parent.Color = NodeColor.Red;
-                    steps.Add(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}]:->RED", node.Parent.Parent.Key, GetLayout()));
+                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}]:->RED", node.Parent.Parent.Key, Snapshot()));
                     
-                    RotateLeft(node.Parent.Parent, steps);
+                    RotateLeft(node.Parent.Parent);
                 }
             }
         }
         _root.Color = NodeColor.Black;
-        steps.Add(new MemTableStep(StepKind.Recolor, "Recolor root:-> BLACK", _root.Key, GetLayout()));
+        _trace?.OnStep(new MemTableStep(StepKind.Recolor, "Recolor root:-> BLACK", _root.Key, Snapshot()));
     }
     
-    private void RotateLeft(RedBlackNode node, List<MemTableStep> steps)
+    private void RotateLeft(RedBlackNode node)
     {
         var right = node.Right;
         node.Right = right.Left;
@@ -321,10 +296,10 @@ public class RedBlackTree : IMemTable
 
         right.Left = node;
         node.Parent = right;
-        steps.Add(new MemTableStep(StepKind.Rotation, $"LEFT-ROTATE on [{node.Key}]", node.Key, GetLayout()));
+        _trace?.OnStep(new MemTableStep(StepKind.Rotation, $"LEFT-ROTATE on [{node.Key}]", node.Key, Snapshot()));
     }
 
-    private void RotateRight(RedBlackNode node, List<MemTableStep> steps)
+    private void RotateRight(RedBlackNode node)
     {
         var left = node.Left;
         node.Left = left.Right;
@@ -349,10 +324,10 @@ public class RedBlackTree : IMemTable
 
         left.Right = node;
         node.Parent = left;
-        steps.Add(new MemTableStep(StepKind.Rotation, $"RIGHT-ROTATE on [{node.Key}]", node.Key, GetLayout()));
+        _trace?.OnStep(new MemTableStep(StepKind.Rotation, $"RIGHT-ROTATE on [{node.Key}]", node.Key, Snapshot()));
     }
     
-    private RedBlackNode FindNode(int key, List<MemTableStep> steps)
+    private RedBlackNode FindNode(int key)
     {
         var searchNode = _root;
         while (!IsNil(searchNode))
@@ -366,12 +341,12 @@ public class RedBlackTree : IMemTable
 
             if (comparison < 0)
             {
-                steps.Add(new MemTableStep(StepKind.SearchCompare, $"{key} < {searchNode.Key} -> Go left", searchNode.Key, GetLayout()));
+                _trace?.OnStep(new MemTableStep(StepKind.SearchCompare, $"{key} < {searchNode.Key} -> Go left", searchNode.Key, Snapshot()));
                 searchNode = searchNode.Left;
             }
             else
             {
-                steps.Add(new MemTableStep(StepKind.SearchCompare, $"{key} > {searchNode.Key} -> Go right", searchNode.Key, GetLayout()));
+                _trace?.OnStep(new MemTableStep(StepKind.SearchCompare, $"{key} > {searchNode.Key} -> Go right", searchNode.Key, Snapshot()));
                 searchNode = searchNode.Right;
             }
         }
