@@ -33,6 +33,7 @@ class Program
             engine.UiState.SwitchTab();
             
             SetMouseCursor(engine.UiState.CurrentMouseCursor);
+            engine.UiState.CurrentMouseCursor = MouseCursor.Default; // Buttons set it again while hovered
             
             BeginDrawing();
                 ClearBackground(new Color(3, 7, 18, 255));
