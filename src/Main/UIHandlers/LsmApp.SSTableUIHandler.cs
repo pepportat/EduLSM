@@ -1,8 +1,6 @@
 using System.Numerics;
-using Core.Compaction;
 using Core.SSTables;
 using Core.SSTables.Structure;
-using Core.SSTables.VisualizerHelpers;
 using Main.Components;
 using Main.Helpers;
 using Raylib_cs;
@@ -10,11 +8,10 @@ using static Main.Helpers.CameraHelpers;
 using static Main.Helpers.CustomGridHelper;
 using static Raylib_cs.Raylib;
 using static Main.Components.CardSegment;
-using static Core.Common.FileNameHelpers;
 
 namespace Main.UIHandlers;
 
-public partial class LsmEngine
+public partial class LsmApp
 {
     private const int CardWidth = 400;
     private const int CardSpacing = CardWidth + 60;
@@ -33,12 +30,15 @@ public partial class LsmEngine
         Zoom = 1.0f
     };
 
-    private Dictionary<int, List<SsTable>> SsTables { get; set; }
-    private SsTableTabState _ssTableTabState;
-    private List<int> CompactionNeededTiers { get; set; }
-    private int? CleanupNeededTier { get; set; }
+    // Set after Compact and cleared by Cleanup. Its inputs stay on screen in between.
     private CompactionVisualizerData? _compactionVisualizerData;
-    
+
+    private IEnumerable<IGrouping<int, SsTable>> ShownTiers =>
+        _engine.Tables
+            .Concat(_compactionVisualizerData?.CompactedTables ?? [])
+            .GroupBy(t => t.Tier)
+            .OrderBy(g => g.Key);
+
     public void DrawSsTableScreen()
     {
         var wheel = GetMouseWheelMove();
@@ -62,9 +62,9 @@ public partial class LsmEngine
             
             var runningY = StartY;
             
-            foreach (var tier in SsTables.OrderBy(t => t.Key))
+            foreach (var tier in ShownTiers)
             {
-                runningY += DrawSsTableTier(StartX, runningY, tier.Value, tier.Key);
+                runningY += DrawSsTableTier(StartX, runningY, tier.ToList(), tier.Key);
             }
 
         EndMode2D();
@@ -238,7 +238,7 @@ public partial class LsmEngine
                     DrawRectangle(x + SectionPadding, ry, CardWidth - SectionPadding * 2, RowHeight,
                         new Color(220, 38, 38, 60));
 
-                if (_compactionVisualizerData is not null && _compactionVisualizerData.CompactionResult == ssTable)
+                if (_compactionVisualizerData is not null && _compactionVisualizerData.CompactionResultFileName == ssTable.FileName)
                 {
                     DrawRectangle(x + SectionPadding, ry, CardWidth - SectionPadding * 2, RowHeight,
                         _compactionVisualizerData.KeyColor(kvp.Key));
@@ -315,34 +315,12 @@ public partial class LsmEngine
             UiState.ScreenWidth - 100 - 10,
             "Compact",
             0,
-            CompactionNeededTiers.Count != 0 && CleanupNeededTier is null,
+            _engine.PendingCompaction is not null && _compactionVisualizerData is null,
             Font,
             () =>
             {
-                _ssTableTabState = SsTableTabState.Compacting;
-                var (ssTable, keySources) = SsTableCompacter.CompactFiles(_dataPath, CompactionNeededTiers[0]);
-
-                var tierAddedTo = GetSsTableFileTier(ssTable.FileName);
-
-                if (SsTables.TryGetValue(tierAddedTo, out var tier))
-                {
-                    SsTables[tierAddedTo] = tier.Prepend(ssTable).ToList();
-                }
-                else
-                {
-                    SsTables[tierAddedTo] = [ssTable];
-                }
-
-                _compactionVisualizerData = new CompactionVisualizerData
-                (
-                    // The list is newest first, and compaction merges the three oldest
-                    compactedTables: SsTables[CompactionNeededTiers[0]].TakeLast(3).ToList(),
-                    compactionResult: ssTable,
-                    keySources: keySources
-                );
-
-                CleanupNeededTier = CompactionNeededTiers[0];
-                CompactionNeededTiers.RemoveAt(0);
+                var result = _engine.Compact(_engine.PendingCompaction!.Value);
+                _compactionVisualizerData = new CompactionVisualizerData(result);
             }
         );
         
@@ -355,18 +333,11 @@ public partial class LsmEngine
             UiState.ScreenWidth - 100 - 10,
             "Cleanup",
             1,
-            CleanupNeededTier is not null, 
+            _compactionVisualizerData is not null,
             Font,
             () =>
             {
-                CleanupNeededTier = null;
                 _compactionVisualizerData = null;
-                SsTables = ReadAllSsTables.ReadAllTables(_dataPath);
-
-                if (CompactionNeededTiers.Count == 0)
-                {
-                    _ssTableTabState = SsTableTabState.Viewing;
-                }
             }
         );
         

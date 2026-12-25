@@ -1,0 +1,54 @@
+using Bogus;
+using Core.Common;
+using Core.Engine;
+using Core.MemTables.RedBlackTree;
+using Core.MemTables.RedBlackTree.VisualizerHelpers;
+using Main.Helpers;
+using Raylib_cs;
+
+namespace Main.UIHandlers;
+
+public partial class LsmApp
+{
+    public UIState UiState { get; private set; }
+    public Font Font { get; set; }
+
+    private readonly LsmEngine _engine;
+    private readonly string _dataPath;
+
+    public LsmApp(UIState uiState, ProgramOptions programOptions)
+    {
+        UiState = uiState;
+        Steps = [];
+        SsTablesSearchResults = [];
+        Faker = new Faker();
+        _dataPath = Path.Combine(programOptions.DataPath, FileConstants.DataDirectoryName);
+        _engine = new LsmEngine(_dataPath, programOptions.MaxMemTableCount, new RedBlackTree());
+    }
+
+    private void Search()
+    {
+        var result = _engine.Get(int.Parse(UiState.Input));
+        Steps = result.Steps;
+        SsTablesSearchResults = result.Probes;
+    }
+
+    private bool TryGetCurrentStep(out MemTableStep step)
+    {
+        if (Steps.Count != 0)
+        {
+            step = Steps[UiState.CurrentStepIndex];
+            return true;
+        }
+        
+        step = null!;
+        return false;
+    }
+
+    private void SetCurrentMouseCursor(MouseCursor? mouseCursor)
+    {
+        if (mouseCursor is null) return;
+        
+        UiState.CurrentMouseCursor = mouseCursor.Value;
+    }
+}

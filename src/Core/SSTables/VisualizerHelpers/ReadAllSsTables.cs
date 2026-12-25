@@ -1,12 +1,11 @@
 ﻿using Core.SSTables.IoOperations;
 using Core.SSTables.Structure;
-using static Core.Common.FileNameHelpers;
 
 namespace Core.SSTables.VisualizerHelpers;
 
 public static class ReadAllSsTables
 {
-    public static Dictionary<int, List<SsTable>> ReadAllTables(string directoryPath)
+    public static List<SsTable> ReadAllTables(string directoryPath)
     {
         var files = SsTableFiles.List(directoryPath).Select(f => f.FullPath).ToArray();
         var ssTables = new List<SsTable>(capacity: files.Length);
@@ -37,8 +36,6 @@ public static class ReadAllSsTables
             }
         }
 
-        return ssTables
-            .GroupBy(s => GetSsTableFileTier(s.FileName))
-            .ToDictionary(g => g.Key, g => g.ToList());
+        return ssTables;
     }
 }

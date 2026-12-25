@@ -61,7 +61,7 @@ public class RedBlackTree : IMemTable
         return (true, steps);
     }
 
-    public (string? value, List<MemTableStep> steps) Get(int key)
+    public (Kvp? entry, List<MemTableStep> steps) Get(int key)
     {
         List<MemTableStep> steps = [new(StepKind.SearchStart, $"Begin search for [{key}]", null, GetLayout())];
         
@@ -76,12 +76,14 @@ public class RedBlackTree : IMemTable
         if (!sNode.IsTombstone)
         {
             steps.Add(new MemTableStep(StepKind.SearchHit, $"[{key}] found - value: {sNode.Value}", sNode.Key, GetLayout()));
-            return (sNode.Value, steps);
+            return (ToKvp(sNode), steps);
         }
 
         steps.Add(new MemTableStep(StepKind.SearchHit, $"[{key}] found as tombstone - value: {sNode.Value}", sNode.Key, GetLayout()));
-        return (null, steps);
+        return (ToKvp(sNode), steps);
     }
+
+    private static Kvp ToKvp(RedBlackNode node) => new(node.Key, node.Value, node.IsTombstone);
 
     public IEnumerable<Kvp> GetSorted()
     {
@@ -223,7 +225,7 @@ public class RedBlackTree : IMemTable
         
         InOrder(node.Left, list);
         
-        list.Add(new Kvp(node.Key, node.Value, node.IsTombstone));
+        list.Add(ToKvp(node));
         
         InOrder(node.Right, list);
     }

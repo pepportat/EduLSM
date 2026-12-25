@@ -1,9 +1,7 @@
 using System.Numerics;
 using Bogus;
-using Core.Compaction;
 using Core.MemTables.RedBlackTree;
 using Core.MemTables.RedBlackTree.VisualizerHelpers;
-using Core.SSTables;
 using Main.Components;
 using Main.Helpers;
 using Raylib_cs;
@@ -15,7 +13,7 @@ using static Raylib_cs.Raymath;
 
 namespace Main.UIHandlers;
 
-public partial class LsmEngine
+public partial class LsmApp
 {
     private Camera2D _treeCamera = new()
     {
@@ -27,12 +25,8 @@ public partial class LsmEngine
         Zoom = 1.0f
     };
     
-    private RedBlackTree Tree { get; set;}
-    private Dictionary<int, NodeSnapshot> Layout { get; set; }
     private List<MemTableStep> Steps { get; set; }
     private Faker Faker { get; set; }
-    
-    private readonly int _maxMemTableCount;
     
     public void DrawMemTable()
     {
@@ -108,16 +102,14 @@ public partial class LsmEngine
             
         if (IsKeyPressed(KeyboardKey.R) && UiState.Input.Length > 0)
         {
-            if (Tree.Count >= _maxMemTableCount)
+            if (_engine.MemTableFull)
             {
                 UiState.Input = "";
                 return;
             }
             
-            var (_, list) = Tree.Remove(int.Parse(UiState.Input));
-            Steps = list;
+            Steps = _engine.Delete(int.Parse(UiState.Input));
             UiState.CurrentStepIndex = 0;
-            UpdateLayout();
             UiState.Input = "";
         }
 
@@ -139,7 +131,7 @@ public partial class LsmEngine
         
         if (IsKeyPressed(KeyboardKey.Enter) && UiState.Input.Length > 0)
         {
-            if (!InputEnabled())
+            if (_engine.MemTableFull)
             {
                 UiState.Input = "";
                 return;
@@ -147,10 +139,8 @@ public partial class LsmEngine
 
             var value = Faker.Random.Word();
             
-            var (_, list) = Tree.Add(int.Parse(UiState.Input), value[..Math.Min(value.Length, 16)]);
-            Steps = list;
+            Steps = _engine.Put(int.Parse(UiState.Input), value[..Math.Min(value.Length, 16)]);
             UiState.CurrentStepIndex = 0;
-            UpdateLayout();
             UiState.Input = "";
         }
     }
@@ -161,7 +151,7 @@ public partial class LsmEngine
 
             DrawRectangle(0, 0, width, UiState.ScreenHeight * 2, Color.Black);
             DrawRectangleLines(0, 0, width, UiState.ScreenHeight * 2, Color.White);
-            DrawTextEx(Font, $"Count: {Tree.Count} - Max Count: {_maxMemTableCount}", new Vector2(10, 10), fontSize, 2, Color.White);
+            DrawTextEx(Font, $"Count: {_engine.MemTableCount} - Max Count: {_engine.MemTableLimit}", new Vector2(10, 10), fontSize, 2, Color.White);
             DrawTextEx(Font, $"Input: {UiState.Input}", new Vector2(10, 10 + separatorHeight + fontSize), fontSize, 2, Color.White);
 
             for (var i = 0; i < Steps.Count; i++)
@@ -201,10 +191,7 @@ public partial class LsmEngine
             var layout = currentStep.Layout;
             
             DrawTreeInternal(layout.OffsetLayout(UIState.LeftPanelWidth, UiState.ScreenMiddleX));
-            return;
         }
-
-        DrawTreeInternal(Layout);
     }
 
     private void DrawTreeInternal(Dictionary<int, NodeSnapshot> layout)
@@ -264,22 +251,11 @@ public partial class LsmEngine
             UiState.ScreenWidth - 100 - 10,
             "Flush",
             0,
-            Tree.Count == _maxMemTableCount && CompactionNeededTiers.Count == 0, 
+            _engine.MemTableFull && _engine.PendingCompaction is null,
             Font,
             () =>
             {
-                var ssTable = Flush.FlushMemTable(Tree.GetSorted(), _dataPath);
-               
-                if (SsTables.TryGetValue(1, out var tier)) {
-                    SsTables[1] = tier.Prepend(ssTable).ToList();
-                } else {
-                    SsTables[1] = [ssTable];
-                }
-
-                CompactionNeededTiers = TierMonitor.NeedsCompaction(_dataPath);
-                
-                Tree.Clear();
-                Layout = Tree.GetLayout();
+                _engine.Flush();
                 Steps = [];
             }
         );
