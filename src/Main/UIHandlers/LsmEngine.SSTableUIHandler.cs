@@ -335,7 +335,8 @@ public partial class LsmEngine
 
                 _compactionVisualizerData = new CompactionVisualizerData
                 (
-                    compactedTables: SsTables[CompactionNeededTiers[0]],
+                    // The list is newest first, and compaction merges the three oldest
+                    compactedTables: SsTables[CompactionNeededTiers[0]].TakeLast(3).ToList(),
                     compactionResult: ssTable,
                     keySources: keySources
                 );

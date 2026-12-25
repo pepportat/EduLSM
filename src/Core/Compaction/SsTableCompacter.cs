@@ -9,25 +9,30 @@ public static class SsTableCompacter
 {
     public static (SsTable compactedTable, Dictionary<int, string> visualizerDictionary) CompactFiles(string directoryPath, int tier)
     {
-        var files = GetAllFilesInTier(directoryPath, tier).ToList();
+        var allFiles = SsTableFiles.List(directoryPath);
+        var files = GetOldestFilesInTier(allFiles, tier).ToList();
+
+        // A tombstone can go only when no deeper tier could still hold an older value for its key
+        var keepTombstones = allFiles.Any(f => f.Tier > tier);
         
-        var compactedTableAndDictionary = CompactTier(files, directoryPath);
+        var compactedTableAndDictionary = CompactTier(files, directoryPath, keepTombstones);
         
         DeleteFiles(files);
 
         return compactedTableAndDictionary;
     }
 
-    private static IEnumerable<string> GetAllFilesInTier(string directoryPath, int tier)
+    // Oldest first. Newer files stay behind, so a shallower tier never holds older data than a deeper one.
+    private static IEnumerable<string> GetOldestFilesInTier(List<SsTableFile> allFiles, int tier)
     {
-        return SsTableFiles.List(directoryPath)
+        return allFiles
             .Where(f => f.Tier == tier)
             .OrderBy(f => f.WrittenAt)
-            .TakeLast(3)
+            .Take(3)
             .Select(f => f.FullPath);
     }
     
-    private static (SsTable compactedTable, Dictionary<int, string> visualizerDictionary) CompactTier(List<string> fileNames, string directoryPath)
+    private static (SsTable compactedTable, Dictionary<int, string> visualizerDictionary) CompactTier(List<string> fileNames, string directoryPath, bool keepTombstones)
     {
         var nextTier = GetNextTier(fileNames.First());
    
@@ -73,7 +78,7 @@ public static class SsTableCompacter
                 keyOriginFile = file2;
             }
 
-            if (winningKvp != null && !winningKvp.IsTombStoned)
+            if (winningKvp != null && (keepTombstones || !winningKvp.IsTombStoned))
             {
                 compactedList.Add(winningKvp);
                 visualizerDictionary[winningKvp.Key] = keyOriginFile;
