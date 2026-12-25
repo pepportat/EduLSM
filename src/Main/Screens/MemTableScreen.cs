@@ -1,5 +1,6 @@
 using System.Numerics;
 using Bogus;
+using Core.Engine;
 using Core.MemTables.RedBlackTree;
 using Core.MemTables.RedBlackTree.VisualizerHelpers;
 using Main.Components;
@@ -11,9 +12,9 @@ using static Main.Helpers.CameraHelpers;
 using static Raylib_cs.Raylib;
 using static Raylib_cs.Raymath;
 
-namespace Main.UIHandlers;
+namespace Main.Screens;
 
-public partial class LsmApp
+public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder recorder, Font font)
 {
     private Camera2D _treeCamera = new()
     {
@@ -25,12 +26,12 @@ public partial class LsmApp
         Zoom = 1.0f
     };
     
-    private List<MemTableStep> Steps => _recorder.Steps;
-    private Faker Faker { get; set; }
+    private List<MemTableStep> Steps => recorder.Steps;
+    private readonly Faker _faker = new();
     
-    public void DrawMemTable()
+    public void Draw()
     {
-        if (IsMouseButtonDown(MouseButton.Left) && !CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, UiState.ScreenHeight)))
+        if (IsMouseButtonDown(MouseButton.Left) && !CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, uiState.ScreenHeight)))
         {
            HandleCameraPan(ref _treeCamera);
         }
@@ -38,10 +39,10 @@ public partial class LsmApp
         float wheel = GetMouseWheelMove();
         if (wheel != 0)
         {
-            if (CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, UiState.ScreenHeight)))
+            if (CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, uiState.ScreenHeight)))
             {
                 _leftPanelCamera.Offset.Y += wheel * 20;
-                _leftPanelCamera.Offset.Y = Clamp(_leftPanelCamera.Offset.Y, -UiState.ScreenHeight, 0);
+                _leftPanelCamera.Offset.Y = Clamp(_leftPanelCamera.Offset.Y, -uiState.ScreenHeight, 0);
             }
             else
             {
@@ -69,12 +70,12 @@ public partial class LsmApp
 
         if (TryGetCurrentStep(out var currentStep))
         {
-            DrawTextEx(Font, currentStep.Description, new Vector2(UIState.LeftPanelWidth + 10, 10), 20, 2, Color.White);
+            DrawTextEx(font, currentStep.Description, new Vector2(UIState.LeftPanelWidth + 10, 10), 20, 2, Color.White);
         }
 
-        DrawTextEx(Font,
+        DrawTextEx(font,
             "LB - Pan | MW - Zoom | Enter - Insert | R - Remove | S - Search | Up/Down - Step selection",
-            new Vector2(UIState.LeftPanelWidth + 10, UiState.ScreenHeight - 28), 18, 2, Color.Gray);
+            new Vector2(UIState.LeftPanelWidth + 10, uiState.ScreenHeight - 28), 18, 2, Color.Gray);
     }
 
     private void HandleMemTableInput()
@@ -83,78 +84,96 @@ public partial class LsmApp
         char c = (char)key;
         
         // Check if more characters can be added
-        if (c is >= '0' and <= '9' && (UiState.Input.Length < UIState.MaxInputChars))
+        if (c is >= '0' and <= '9' && (uiState.Input.Length < UIState.MaxInputChars))
         {
-            UiState.Input += c;
+            uiState.Input += c;
         }
         
-        if (IsKeyPressed(KeyboardKey.Backspace) && UiState.Input.Length > 0)
+        if (IsKeyPressed(KeyboardKey.Backspace) && uiState.Input.Length > 0)
         {
-            UiState.Input = UiState.Input[..^1];
+            uiState.Input = uiState.Input[..^1];
         }
             
-        if (IsKeyPressed(KeyboardKey.S) && UiState.Input.Length > 0)
+        if (IsKeyPressed(KeyboardKey.S) && uiState.Input.Length > 0)
         {
             Search();
-            UiState.CurrentStepIndex = 0;
-            UiState.Input = "";
+            uiState.CurrentStepIndex = 0;
+            uiState.Input = "";
         }
             
-        if (IsKeyPressed(KeyboardKey.R) && UiState.Input.Length > 0)
+        if (IsKeyPressed(KeyboardKey.R) && uiState.Input.Length > 0)
         {
-            if (_engine.MemTableFull)
+            if (engine.MemTableFull)
             {
-                UiState.Input = "";
+                uiState.Input = "";
                 return;
             }
             
             Steps.Clear();
-            _engine.Delete(int.Parse(UiState.Input));
-            UiState.CurrentStepIndex = 0;
-            UiState.Input = "";
+            engine.Delete(int.Parse(uiState.Input));
+            uiState.CurrentStepIndex = 0;
+            uiState.Input = "";
         }
 
         if (IsKeyPressed(KeyboardKey.Up))
         {
-            if (UiState.CurrentStepIndex > 0)
+            if (uiState.CurrentStepIndex > 0)
             {
-                UiState.CurrentStepIndex--;
+                uiState.CurrentStepIndex--;
             }
         }
             
         if (IsKeyPressed(KeyboardKey.Down))
         {
-            if (UiState.CurrentStepIndex < Steps.Count - 1)
+            if (uiState.CurrentStepIndex < Steps.Count - 1)
             {
-                UiState.CurrentStepIndex++;
+                uiState.CurrentStepIndex++;
             }
         }
         
-        if (IsKeyPressed(KeyboardKey.Enter) && UiState.Input.Length > 0)
+        if (IsKeyPressed(KeyboardKey.Enter) && uiState.Input.Length > 0)
         {
-            if (_engine.MemTableFull)
+            if (engine.MemTableFull)
             {
-                UiState.Input = "";
+                uiState.Input = "";
                 return;
             }
 
-            var value = Faker.Random.Word();
+            var value = _faker.Random.Word();
             
             Steps.Clear();
-            _engine.Put(int.Parse(UiState.Input), value[..Math.Min(value.Length, 16)]);
-            UiState.CurrentStepIndex = 0;
-            UiState.Input = "";
+            engine.Put(int.Parse(uiState.Input), value[..Math.Min(value.Length, 16)]);
+            uiState.CurrentStepIndex = 0;
+            uiState.Input = "";
         }
+    }
+
+    private void Search()
+    {
+        Steps.Clear();
+        uiState.SearchResults = engine.Get(int.Parse(uiState.Input)).Probes;
+    }
+
+    private bool TryGetCurrentStep(out MemTableStep step)
+    {
+        if (Steps.Count != 0)
+        {
+            step = Steps[uiState.CurrentStepIndex];
+            return true;
+        }
+        
+        step = null!;
+        return false;
     }
 
     private void DrawLeftPanel(int width, int fontSize = 16, int separatorHeight = 2)
     {
-        BeginScissorMode(0, 0, width, UiState.ScreenHeight * 2);
+        BeginScissorMode(0, 0, width, uiState.ScreenHeight * 2);
 
-            DrawRectangle(0, 0, width, UiState.ScreenHeight * 2, Color.Black);
-            DrawRectangleLines(0, 0, width, UiState.ScreenHeight * 2, Color.White);
-            DrawTextEx(Font, $"Count: {_engine.MemTableCount} - Max Count: {_engine.MemTableLimit}", new Vector2(10, 10), fontSize, 2, Color.White);
-            DrawTextEx(Font, $"Input: {UiState.Input}", new Vector2(10, 10 + separatorHeight + fontSize), fontSize, 2, Color.White);
+            DrawRectangle(0, 0, width, uiState.ScreenHeight * 2, Color.Black);
+            DrawRectangleLines(0, 0, width, uiState.ScreenHeight * 2, Color.White);
+            DrawTextEx(font, $"Count: {engine.MemTableCount} - Max Count: {engine.MemTableLimit}", new Vector2(10, 10), fontSize, 2, Color.White);
+            DrawTextEx(font, $"Input: {uiState.Input}", new Vector2(10, 10 + separatorHeight + fontSize), fontSize, 2, Color.White);
 
             for (var i = 0; i < Steps.Count; i++)
             {
@@ -162,8 +181,8 @@ public partial class LsmApp
 
                 int y = 10 + (i + 2) * (separatorHeight + fontSize);
 
-                DrawTextEx(Font, step.Description, new Vector2(10, y), fontSize, 2,
-                    UiState.CurrentStepIndex == i ? Color.White : Color.Gray);
+                DrawTextEx(font, step.Description, new Vector2(10, y), fontSize, 2,
+                    uiState.CurrentStepIndex == i ? Color.White : Color.Gray);
             }
 
         EndScissorMode();
@@ -173,7 +192,7 @@ public partial class LsmApp
         {
             if (currentStep is { Key: not null })
             {
-                var layout = TreeLayout.Place(currentStep.Tree).OffsetLayout(UIState.LeftPanelWidth, UiState.ScreenMiddleX);
+                var layout = TreeLayout.Place(currentStep.Tree).OffsetLayout(UIState.LeftPanelWidth, uiState.ScreenMiddleX);
                 
                 if (layout.TryGetValue(currentStep.Key.Value, out var nodeCord))
                 {
@@ -192,7 +211,7 @@ public partial class LsmApp
         {
             var layout = TreeLayout.Place(currentStep.Tree);
             
-            DrawTreeInternal(layout.OffsetLayout(UIState.LeftPanelWidth, UiState.ScreenMiddleX));
+            DrawTreeInternal(layout.OffsetLayout(UIState.LeftPanelWidth, uiState.ScreenMiddleX));
         }
     }
 
@@ -223,14 +242,14 @@ public partial class LsmApp
 
         DrawCircle(circleX, circleY, radius, nodeColor);
 
-        var textWidth = MeasureTextEx(Font, $"{node.Key}", fontSize, 2).X;
+        var textWidth = MeasureTextEx(font, $"{node.Key}", fontSize, 2).X;
 
-        DrawTextEx(Font, $"{node.Key}", new(circleX - textWidth / 2f, circleY - fontSize / 2f), fontSize, 2,
+        DrawTextEx(font, $"{node.Key}", new(circleX - textWidth / 2f, circleY - fontSize / 2f), fontSize, 2,
             Color.White);
 
         if (node.IsTombstone)
         {
-            DrawTextEx(Font, "t", new(circleX + 8, circleY - 20), 15, 2, Color.White);
+            DrawTextEx(font, "t", new(circleX + 8, circleY - 20), 15, 2, Color.White);
         }
     }
 
@@ -250,19 +269,19 @@ public partial class LsmApp
     private void DrawFlushButton()
     {
         var mouseCursor = Button.DrawActionButton(
-            UiState.ScreenWidth - 100 - 10,
+            uiState.ScreenWidth - 100 - 10,
             "Flush",
             0,
-            _engine.MemTableFull && _engine.PendingCompaction is null,
-            Font,
+            engine.MemTableFull && engine.PendingCompaction is null,
+            font,
             () =>
             {
-                _engine.Flush();
+                engine.Flush();
                 Steps.Clear();
             }
         );
         
-        SetCurrentMouseCursor(mouseCursor);
+        uiState.SetCursor(mouseCursor);
     }
     
     private void AddOnHoverForNodes(NodeSnapshot node, int radius = 20, int fontSize = 10)
@@ -275,7 +294,7 @@ public partial class LsmApp
         if (CheckCollisionPointRec(mouseWorldPos, new Rectangle(circleX - radius, circleY - radius, radius * 2, radius * 2)))
         {
             DrawCircleLines(circleX, circleY, radius, Color.White);
-            DrawTextEx(Font, $"{node.Value}", new(circleX + 15, circleY - 30), fontSize, 2, Color.White);
+            DrawTextEx(font, $"{node.Value}", new(circleX + 15, circleY - 30), fontSize, 2, Color.White);
         }
     }
 }

@@ -1,5 +1,4 @@
-﻿using Main.Helpers;
-using Main.UIHandlers;
+using Main.Helpers;
 using Raylib_cs;
 using static Main.Helpers.ArgsHelper;
 using static Raylib_cs.Raylib;
@@ -18,42 +17,32 @@ class Program
         }
         
         var uiState = new UIState();
-        var app = new LsmApp(uiState, programOptions);
         
         SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint);
         InitWindow(uiState.ScreenWidth, uiState.ScreenHeight, "Edu LSM");
-        app.Font = LoadFont(Path.Combine(AppContext.BaseDirectory, "resources", "Roboto-Medium.ttf"));
-        SetTextureFilter(app.Font.Texture, TextureFilter.Bilinear);
+        var font = LoadFont(Path.Combine(AppContext.BaseDirectory, "resources", "Roboto-Medium.ttf"));
+        SetTextureFilter(font.Texture, TextureFilter.Bilinear);
+        var app = new LsmApp(uiState, programOptions, font);
         
         SetTargetFPS(60);
         
         while (!WindowShouldClose())
         {
-            app.UiState.UpdateScreenHeightAndWidth();
-            app.UiState.SwitchTab();
+            uiState.UpdateScreenHeightAndWidth();
+            uiState.SwitchTab();
             
-            SetMouseCursor(app.UiState.CurrentMouseCursor);
-            app.UiState.CurrentMouseCursor = MouseCursor.Default; // Buttons set it again while hovered
+            SetMouseCursor(uiState.CurrentMouseCursor);
+            uiState.CurrentMouseCursor = MouseCursor.Default; // Buttons set it again while hovered
             
             BeginDrawing();
                 ClearBackground(new Color(3, 7, 18, 255));
 
-                switch (uiState.CurrentTab)
-                {
-                    case UITab.MemTable:
-                        app.DrawMemTable();
-                        break;
-                    case UITab.SSTable:
-                        app.DrawSsTableScreen();
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException();
-                }
+                app.Draw();
             
             EndDrawing();
         }
         
-        UnloadFont(app.Font);
+        UnloadFont(font);
         CloseWindow();
     }
 }

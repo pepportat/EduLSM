@@ -1,5 +1,5 @@
 using System.Numerics;
-using Core.SSTables;
+using Core.Engine;
 using Core.SSTables.Structure;
 using Main.Components;
 using Main.Helpers;
@@ -9,9 +9,9 @@ using static Main.Helpers.CustomGridHelper;
 using static Raylib_cs.Raylib;
 using static Main.Components.CardSegment;
 
-namespace Main.UIHandlers;
+namespace Main.Screens;
 
-public partial class LsmApp
+public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, Font font)
 {
     private const int CardWidth = 400;
     private const int CardSpacing = CardWidth + 60;
@@ -22,8 +22,6 @@ public partial class LsmApp
     private const int SectionPadding = 10;
     private const int BitCellSize = 10;
     
-    private List<SearchResult> SsTablesSearchResults { get; set; }
-    
     private Camera2D _ssTableCamera = new()
     {
         Zoom = 1.0f
@@ -33,12 +31,12 @@ public partial class LsmApp
     private CompactionVisualizerData? _compactionVisualizerData;
 
     private IEnumerable<IGrouping<int, SsTable>> ShownTiers =>
-        _engine.Tables
+        engine.Tables
             .Concat(_compactionVisualizerData?.CompactedTables ?? [])
             .GroupBy(t => t.Tier)
             .OrderBy(g => g.Key);
 
-    public void DrawSsTableScreen()
+    public void Draw()
     {
         var wheel = GetMouseWheelMove();
         if (wheel != 0)
@@ -77,7 +75,7 @@ public partial class LsmApp
     {
         List<int> ssTableHeights = [];
         
-        DrawTextEx(Font, $"Tier {tier} (newest to oldest)", new Vector2(x, y), 28, 2, Color.White);
+        DrawTextEx(font, $"Tier {tier} (newest to oldest)", new Vector2(x, y), 28, 2, Color.White);
         
         var allSsTableWidth = ssTables.Count * CardSpacing;
         DrawLine(x, y + 34, x + allSsTableWidth, y + 34, Color.White);
@@ -102,7 +100,7 @@ public partial class LsmApp
         var bloom = ssTable.BloomFilter;
         var meta = ssTable.Footer;
         
-        var searchResult = SsTablesSearchResults.SingleOrDefault(s => s.FileName == ssTable.FileName);
+        var searchResult = uiState.SearchResults.SingleOrDefault(s => s.FileName == ssTable.FileName);
         
         List<(int arrowY, int key)> arrowSources = [];
 
@@ -136,7 +134,7 @@ public partial class LsmApp
             }
             
             DrawRectangleRounded(new Rectangle(x, y, CardWidth, headerHeight), 0.3f, 8, color);
-            DrawTextEx(Font, $"Records: {meta.TotalRecordCount}  Sparse Index Count: {meta.BlockCount}",
+            DrawTextEx(font, $"Records: {meta.TotalRecordCount}  Sparse Index Count: {meta.BlockCount}",
                 new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2, Color.White);
 
             return headerHeight;
@@ -159,7 +157,7 @@ public partial class LsmApp
             };
             
             DrawCardSegment(x, y, CardWidth, bloomHeight, new Color(15, 23, 42, 255), bloomColor);
-            DrawTextEx(Font, $"Bloom Filter - Bits:{bloom.Size} - Found({searchResult?.FoundInBloomFilter.ToString() ?? "N/A"})", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2,
+            DrawTextEx(font, $"Bloom Filter - Bits:{bloom.Size} - Found({searchResult?.FoundInBloomFilter.ToString() ?? "N/A"})", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2,
                 Color.Gray);
 
             int gridWidth = bitCols * (BitCellSize + 2) - 2;
@@ -191,7 +189,7 @@ public partial class LsmApp
             };
             
             DrawCardSegment(x, y, CardWidth, sparseHeight, new Color(15, 23, 42, 255), sparseIndexBorderColor);
-            DrawTextEx(Font, "Sparse Index", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2,
+            DrawTextEx(font, "Sparse Index", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2,
                 Color.Gray);
 
             int sparseRowStartY = y + SectionPadding + RowHeight;
@@ -210,7 +208,7 @@ public partial class LsmApp
                 int ry = sparseRowStartY + s * (RowHeight + 1);
                 DrawRectangleLines(x + SectionPadding, ry, CardWidth - SectionPadding * 2, RowHeight,
                     sparseIndexColor);
-                DrawTextEx(Font, $"Key: {entry.Key}  ->  offset: {entry.Offset}",
+                DrawTextEx(font, $"Key: {entry.Key}  ->  offset: {entry.Offset}",
                     new Vector2(x + SectionPadding + 4, ry + 3), FontSize, 2, Color.White);
                 arrowSources.Add((ry + RowHeight / 2, entry.Key));
             }
@@ -223,7 +221,7 @@ public partial class LsmApp
             dataHeight = dataBlock.Count * (RowHeight + 1) + RowHeight + SectionPadding * 2;
             
             DrawCardSegment(x, y, CardWidth, dataHeight, new Color(15, 23, 42, 255), Color.DarkGray);
-            DrawTextEx(Font, "Data Block", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2,
+            DrawTextEx(font, "Data Block", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2,
                 Color.Gray);
 
             int dataRowStartY = y + SectionPadding + RowHeight;
@@ -247,9 +245,9 @@ public partial class LsmApp
                 
                 DrawRectangleLines(x + SectionPadding, ry, CardWidth - SectionPadding * 2, RowHeight,
                     keyColor);
-                DrawTextEx(Font, $"{kvp.Key}", new Vector2(x + SectionPadding + 4, ry + 3), FontSize, 2, Color.White);
+                DrawTextEx(font, $"{kvp.Key}", new Vector2(x + SectionPadding + 4, ry + 3), FontSize, 2, Color.White);
                 
-                DrawTextEx(Font, kvp.Value, new Vector2(x + SectionPadding + 80, ry + 3), FontSize, 2, Color.White);
+                DrawTextEx(font, kvp.Value, new Vector2(x + SectionPadding + 80, ry + 3), FontSize, 2, Color.White);
             }
 
             return dataRowStartY;
@@ -311,40 +309,40 @@ public partial class LsmApp
     private void DrawCompactButton()
     {
         var mouseCursor = Button.DrawActionButton(
-            UiState.ScreenWidth - 100 - 10,
+            uiState.ScreenWidth - 100 - 10,
             "Compact",
             0,
-            _engine.PendingCompaction is not null && _compactionVisualizerData is null,
-            Font,
+            engine.PendingCompaction is not null && _compactionVisualizerData is null,
+            font,
             () =>
             {
-                var result = _engine.Compact(_engine.PendingCompaction!);
+                var result = engine.Compact(engine.PendingCompaction!);
                 _compactionVisualizerData = new CompactionVisualizerData(result);
             }
         );
         
-        SetCurrentMouseCursor(mouseCursor);
+        uiState.SetCursor(mouseCursor);
     }
 
     private void DrawFileCleanupButton()
     {
         var mouseCursor = Button.DrawActionButton(
-            UiState.ScreenWidth - 100 - 10,
+            uiState.ScreenWidth - 100 - 10,
             "Cleanup",
             1,
             _compactionVisualizerData is not null,
-            Font,
+            font,
             () =>
             {
                 _compactionVisualizerData = null;
             }
         );
         
-        SetCurrentMouseCursor(mouseCursor);
+        uiState.SetCursor(mouseCursor);
     }
     
     private void DrawDataPath()
     {
-        DrawTextEx(Font, _dataPath, new Vector2(10, UiState.ScreenHeight - FontSize - 10), FontSize, 2, Color.White);
+        DrawTextEx(font, dataPath, new Vector2(10, uiState.ScreenHeight - FontSize - 10), FontSize, 2, Color.White);
     }
 }

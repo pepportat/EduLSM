@@ -1,3 +1,4 @@
+using Core.SSTables;
 using Raylib_cs;
 using static Raylib_cs.Raylib;
 
@@ -15,6 +16,19 @@ public class UIState
     public int CurrentStepIndex { get; set; } = 0;
     public UITab CurrentTab { get; set; } = UITab.MemTable;
     public MouseCursor CurrentMouseCursor { get; set; } = MouseCursor.Default;
+
+    /// <summary>
+    /// Set by a search on the memtable screen, shown on the SSTable screen
+    /// </summary>
+    public List<SearchResult> SearchResults { get; set; } = [];
+
+    public void SetCursor(MouseCursor? mouseCursor)
+    {
+        if (mouseCursor is not null)
+        {
+            CurrentMouseCursor = mouseCursor.Value;
+        }
+    }
 
     public void UpdateScreenHeightAndWidth()
     {
