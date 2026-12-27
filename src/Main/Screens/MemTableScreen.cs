@@ -107,13 +107,11 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 
     private void HandleMemTableInput()
     {
-        var key = GetKeyPressed();
-        var c = (char)key;
-        
-        // Check if more characters can be added
-        if (c is >= '0' and <= '9' && (uiState.Input.Length < UIState.MaxInputChars))
+        // Characters, not key codes, so the number pad works too. A frame can have more than one.
+        for (var c = GetCharPressed(); c != 0; c = GetCharPressed())
         {
-            uiState.Input += c;
+            if (c is < '0' or > '9' || uiState.Input.Length >= UIState.MaxInputChars) continue;
+            uiState.Input += (char)c;
             _refusal = [];
         }
         
@@ -125,7 +123,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             
         if (uiState.Input.Length == 0) return;
 
-        if (IsKeyPressed(KeyboardKey.Enter)) Insert();
+        if (IsKeyPressed(KeyboardKey.Enter) || IsKeyPressed(KeyboardKey.KpEnter)) Insert();
         else if (IsKeyPressed(KeyboardKey.R)) Delete();
         else if (IsKeyPressed(KeyboardKey.S)) Search();
     }
