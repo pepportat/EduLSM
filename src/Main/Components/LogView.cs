@@ -10,7 +10,7 @@ namespace Main.Components;
 /// </summary>
 public class LogView(Font font)
 {
-    private const int Y = ActionBar.Height + 38;
+    private const int Y = ActionBar.Bottom + 38;
     private const int Height = 34;
     private const int Padding = 5;
     private const int LabelWidth = 110;

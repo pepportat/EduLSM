@@ -18,7 +18,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 {
     private Camera2D _memTableCamera = new()
     {
-        Offset = new Vector2(0, ActionBar.Height + 30), // room for the bar and the log row
+        Offset = new Vector2(0, ActionBar.Bottom + 30), // room for the bars and the log row
         Zoom = 1.0f
     };
 
@@ -87,7 +87,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 
         if (TryGetCurrentStep(out var currentStep))
         {
-            DrawTextEx(font, currentStep.Description, new Vector2(UIState.LeftPanelWidth + 10, ActionBar.Height + 10), 20, 2, Color.White);
+            DrawTextEx(font, currentStep.Description, new Vector2(UIState.LeftPanelWidth + 10, ActionBar.Bottom + 10), 20, 2, Color.White);
         }
 
         DrawTextEx(font,
@@ -193,10 +193,10 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 
             DrawRectangle(0, 0, width, uiState.ScreenHeight * 2, Color.Black);
             DrawRectangleLines(0, 0, width, uiState.ScreenHeight * 2, Color.White);
-            DrawTextEx(font, $"Count: {engine.MemTableCount} - Max Count: {engine.MemTableLimit}", new Vector2(10, 10), fontSize, 2, Color.White);
-            DrawTextEx(font, $"Input: {uiState.Input}", new Vector2(10, 10 + separatorHeight + fontSize), fontSize, 2, Color.White);
+            DrawTextEx(font, $"Count: {engine.MemTableCount} - Max Count: {engine.MemTableLimit}", new Vector2(10, TopBar.Height + 10), fontSize, 2, Color.White);
+            DrawTextEx(font, $"Input: {uiState.Input}", new Vector2(10, TopBar.Height + 10 + separatorHeight + fontSize), fontSize, 2, Color.White);
 
-            var y = 10 + 2 * (separatorHeight + fontSize);
+            var y = TopBar.Height + 10 + 2 * (separatorHeight + fontSize);
 
             foreach (var line in _refusal)
             {
@@ -218,7 +218,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 
                 var row = new Rectangle(0, y + _leftPanelCamera.Offset.Y, width, separatorHeight + fontSize);
                 
-                if (CheckCollisionPointRec(GetMousePosition(), row) && !_player.IsMouseOver())
+                if (CheckCollisionPointRec(GetMousePosition(), row) && GetMousePosition().Y > TopBar.Height && !_player.IsMouseOver())
                 {
                     uiState.SetCursor(MouseCursor.PointingHand);
                     if (IsMouseButtonPressed(MouseButton.Left)) _player.GoTo(i);
@@ -227,7 +227,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
                 if (_player.Index == i && _scrolledTo != i)
                 {
                     // The first step scrolls to the top, so the input shows too
-                    ScrollTo(i == 0 ? 0 : y, y + separatorHeight + fontSize);
+                    ScrollTo(i == 0 ? TopBar.Height : y, y + separatorHeight + fontSize);
                     _scrolledTo = i;
                 }
 
@@ -238,11 +238,11 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     }
 
     /// <summary>
-    /// Moves the left panel just enough to show everything from top to bottom above the player
+    /// Moves the left panel just enough to show everything from top to bottom between the top bar and the player
     /// </summary>
     private void ScrollTo(int top, int bottom)
     {
-        var offset = Math.Max(_leftPanelCamera.Offset.Y, -top);
+        var offset = Math.Max(_leftPanelCamera.Offset.Y, TopBar.Height - top);
         _leftPanelCamera.Offset.Y = Math.Min(offset, uiState.ScreenHeight - StepPlayer.Height - bottom);
     }
 

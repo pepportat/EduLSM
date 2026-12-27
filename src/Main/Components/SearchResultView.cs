@@ -43,11 +43,6 @@ public class SearchResultView(Font font)
             DrawRow($"+{result.Probes.Count - MaxTables} more", "", false);
         }
 
-        if (result.Probes.Count > 0)
-        {
-            DrawRow("Press Tab to see the tables", "", false);
-        }
-
         return y + 10 - top;
 
         void DrawRow(string where, string what, bool isAnswer)
@@ -70,7 +65,8 @@ public class SearchResultView(Font font)
         return $"{result.Key}: {(entry.IsTombStoned ? "deleted" : "found")} in {where}";
     }
 
-    private static Color ColorOf(LookupResult result, Color missing)
+    /// <returns>Green when the key was found, red when it was deleted, or the given color when it is nowhere</returns>
+    public static Color ColorOf(LookupResult result, Color missing)
     {
         if (result.Newest is not { } entry)
         {

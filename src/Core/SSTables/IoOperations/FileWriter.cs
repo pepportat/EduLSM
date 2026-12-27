@@ -1,5 +1,4 @@
-﻿using System.Collections;
-using Core.Common;
+﻿using Core.Common;
 using Core.SSTables.IoHelpers;
 using Core.SSTables.Structure;
 

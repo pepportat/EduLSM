@@ -4,6 +4,7 @@ using Core.Engine;
 using Core.MemTables;
 using Core.MemTables.RedBlackTree;
 using Core.MemTables.SkipList;
+using Main.Components;
 using Main.Helpers;
 using Main.Screens;
 using Raylib_cs;
@@ -19,6 +20,7 @@ public sealed class LsmApp : IDisposable
     private readonly LsmEngine _engine;
     private readonly MemTableScreen _memTableScreen;
     private readonly SsTableScreen _ssTableScreen;
+    private readonly TopBar _topBar;
 
     public LsmApp(UIState uiState, ProgramOptions options, Font font)
     {
@@ -33,6 +35,7 @@ public sealed class LsmApp : IDisposable
 
         _memTableScreen = new MemTableScreen(uiState, _engine, recorder, font);
         _ssTableScreen = new SsTableScreen(uiState, _engine, dataPath, font);
+        _topBar = new TopBar(uiState, _engine, font);
     }
 
     private static IMemTable CreateMemTable(MemTableKind kind, StepRecorder recorder) => kind switch
@@ -57,5 +60,7 @@ public sealed class LsmApp : IDisposable
             default:
                 throw new ArgumentOutOfRangeException();
         }
+
+        _topBar.Draw();
     }
 }

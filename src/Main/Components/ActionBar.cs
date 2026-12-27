@@ -9,7 +9,10 @@ namespace Main.Components;
 /// </summary>
 public static class ActionBar
 {
-    public const int Height = 60;
+    public const int Top = TopBar.Height;
+    public const int Bottom = Top + Height;
+
+    private const int Height = 60;
 
     private const int FontSize = 18;
 
@@ -17,7 +20,7 @@ public static class ActionBar
 
     public static void Draw(int x, int width, string text, Font font)
     {
-        DrawRectangle(x, 0, width, Height, BarColor);
-        DrawTextEx(font, text, new Vector2(x + 10, (Height - FontSize) / 2f), FontSize, 1, Color.White);
+        DrawRectangle(x, Top, width, Height, BarColor);
+        DrawTextEx(font, text, new Vector2(x + 10, Top + (Height - FontSize) / 2f), FontSize, 1, Color.White);
     }
 }

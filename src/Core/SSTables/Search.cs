@@ -1,7 +1,5 @@
 ﻿using Core.Common;
-using Core.SSTables.IoHelpers;
 using Core.SSTables.IoOperations;
-using Core.SSTables.Structure;
 
 namespace Core.SSTables;
 
@@ -80,8 +78,8 @@ public record SearchResult(string FileName)
 {
     public string FileName { get; set; } = FileName;
     public int Tier => FileNameHelpers.GetSsTableFileTier(FileName);
-    public bool FoundInBloomFilter { get; set; } = false;
-    public bool FoundInSparseIndex { get; set; } = false;
-    public int? SparseIndexKey { get; set; } = null;
-    public Kvp? KeyValuePair { get; set; } = null;
+    public bool FoundInBloomFilter { get; set; }
+    public bool FoundInSparseIndex { get; set; }
+    public int? SparseIndexKey { get; set; }
+    public Kvp? KeyValuePair { get; set; }
 }

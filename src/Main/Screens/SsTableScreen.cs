@@ -25,7 +25,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
     
     private Camera2D _ssTableCamera = new()
     {
-        Offset = new Vector2(0, ActionBar.Height), // room for the bar
+        Offset = new Vector2(0, ActionBar.Bottom), // room for the bars
         Zoom = 1.0f
     };
 

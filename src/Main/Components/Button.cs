@@ -9,7 +9,7 @@ public static class Button
     public static MouseCursor? DrawActionButton(int x, string label, int slot, bool enabled, Font font, Action onClick)
     {
         const int w = 100, h = 40;
-        int y = 10 + slot * (h + 10);
+        int y = ActionBar.Top + 10 + slot * (h + 10);
         var rect = new Rectangle(x, y, w, h);
         
         DrawRectangleRounded(rect, 0.4f, 10, enabled ? Color.Red : Color.Gray);
