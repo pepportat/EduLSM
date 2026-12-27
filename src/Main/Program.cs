@@ -1,4 +1,5 @@
 using Main.Helpers;
+using Main.Screens;
 using Raylib_cs;
 using static Main.Helpers.ArgsHelper;
 using static Raylib_cs.Raylib;
@@ -22,14 +23,16 @@ class Program
         InitWindow(uiState.ScreenWidth, uiState.ScreenHeight, "Edu LSM");
         var font = LoadFont(Path.Combine(AppContext.BaseDirectory, "resources", "Roboto-Medium.ttf"));
         SetTextureFilter(font.Texture, TextureFilter.Bilinear);
-        using var app = OpenApp(uiState, programOptions, font);
+
+        // With arguments, the choices are already made. The start screen still shows when the folder cannot be opened.
+        var setup = new SetupScreen(uiState, programOptions, font);
+        var app = args.Length > 0 ? setup.Open() : null;
         
         SetTargetFPS(60);
         
-        while (app is not null && !WindowShouldClose())
+        while (!WindowShouldClose())
         {
             uiState.UpdateScreenHeightAndWidth();
-            uiState.SwitchTab();
             
             SetMouseCursor(uiState.CurrentMouseCursor);
             uiState.CurrentMouseCursor = MouseCursor.Default; // Buttons set it again while hovered
@@ -37,28 +40,21 @@ class Program
             BeginDrawing();
                 ClearBackground(Palette.Background);
 
-                app.Draw();
+                if (app is null)
+                {
+                    app = setup.Draw();
+                }
+                else
+                {
+                    uiState.SwitchTab();
+                    app.Draw();
+                }
             
             EndDrawing();
         }
         
+        app?.Dispose();
         UnloadFont(font);
         CloseWindow();
-    }
-
-    /// <summary>
-    /// Returns null when the data folder cannot be opened, for example because another copy of the app is using it
-    /// </summary>
-    private static LsmApp? OpenApp(UIState uiState, ProgramOptions options, Font font)
-    {
-        try
-        {
-            return new LsmApp(uiState, options, font);
-        }
-        catch (Exception e) when (e is IOException or InvalidDataException)
-        {
-            Console.WriteLine($"Could not open the data folder. {e.Message}");
-            return null;
-        }
     }
 }

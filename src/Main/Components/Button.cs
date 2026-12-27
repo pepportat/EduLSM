@@ -22,7 +22,7 @@ public static class Button
     public static void Draw(UIState uiState, Rectangle area, string label, int fontSize, bool enabled, Font font, Action onClick) =>
         Draw(uiState, area, label, fontSize, Palette.Node, enabled, font, onClick);
 
-    private static void Draw(UIState uiState, Rectangle area, string label, int fontSize, Color fill, bool enabled, Font font, Action onClick)
+    public static void Draw(UIState uiState, Rectangle area, string label, int fontSize, Color fill, bool enabled, Font font, Action onClick)
     {
         var hovered = CheckCollisionPointRec(GetMousePosition(), area);
         var size = MeasureTextEx(font, label, fontSize, 1);
