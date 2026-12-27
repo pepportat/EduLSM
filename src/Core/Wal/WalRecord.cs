@@ -62,8 +62,7 @@ public static class WalRecord
         entry = null;
         length = 0;
 
-        // After a power cut, the end of the file can be zeros that were never filled in
-        if (bytes.Length < ValueOffset || !bytes.ContainsAnyExcept((byte)0))
+        if (bytes.Length < ValueOffset)
         {
             return WalRecordState.Unfinished;
         }

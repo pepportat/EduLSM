@@ -92,18 +92,6 @@ public class WriteAheadLogTests
         }
     }
 
-    [Fact]
-    public void Drops_zeros_left_at_the_end_by_a_power_cut()
-    {
-        using var folder = new TempFolder();
-        File.WriteAllBytes(PathOf(folder), [.. WriteLog(folder), .. new byte[12]]);
-
-        using var log = new WriteAheadLog(folder.Path);
-
-        Assert.Equal(Entries, log.Records);
-        Assert.True(log.DroppedUnfinishedRecord);
-    }
-
     [Theory]
     [InlineData(0)] // the header
     [InlineData(HeaderLength)] // the type of the first record

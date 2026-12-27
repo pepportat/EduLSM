@@ -22,7 +22,7 @@ public sealed class WriteAheadLog : IDisposable
         var path = Path.Combine(directoryPath, FileName);
 
         // FileShare.None: two apps writing to the same log would overwrite each other's records
-        // No buffer: each record goes to disk at once, and a failed one must not be tried again when the file closes
+        // No buffer: a record must not wait in the app's memory, where a crash would lose it
         _stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, bufferSize: 0);
 
         try
@@ -50,12 +50,11 @@ public sealed class WriteAheadLog : IDisposable
     public bool DroppedUnfinishedRecord { get; private set; }
 
     /// <summary>
-    /// Adds a record. When this returns, the record is on disk.
+    /// Adds a record. When this returns, the record survives a crash of the app.
     /// </summary>
     public void Append(Kvp entry)
     {
         _stream.Write(WalRecord.Encode(entry));
-        _stream.Flush(flushToDisk: true);
         _records.Add(entry);
     }
 
@@ -65,7 +64,6 @@ public sealed class WriteAheadLog : IDisposable
     public void Clear()
     {
         _stream.SetLength(Header.Length);
-        _stream.Flush(flushToDisk: true);
         _records.Clear();
     }
 
@@ -80,7 +78,6 @@ public sealed class WriteAheadLog : IDisposable
         {
             _stream.SetLength(0);
             _stream.Write(Header);
-            _stream.Flush(flushToDisk: true);
             return;
         }
 
@@ -104,7 +101,6 @@ public sealed class WriteAheadLog : IDisposable
             {
                 // Its write never returned, so nobody was told that it was saved
                 _stream.SetLength(offset);
-                _stream.Flush(flushToDisk: true);
                 DroppedUnfinishedRecord = true;
                 return;
             }
@@ -118,5 +114,5 @@ public sealed class WriteAheadLog : IDisposable
     /// True for a new file, and for one where the app stopped before the whole header was written
     /// </summary>
     private static bool IsUnfinishedHeader(ReadOnlySpan<byte> bytes) =>
-        !bytes.ContainsAnyExcept((byte)0) || (bytes.Length < Header.Length && Header.StartsWith(bytes));
+        bytes.Length < Header.Length && Header.StartsWith(bytes);
 }

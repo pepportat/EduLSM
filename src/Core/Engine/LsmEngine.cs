@@ -3,17 +3,19 @@ using Core.Compaction;
 using Core.MemTables;
 using Core.SSTables;
 using Core.SSTables.Structure;
+using Core.Wal;
 
 namespace Core.Engine;
 
 /// <summary>
-/// The database: owns the memtable, the list of live SSTables and the order of operations
+/// The database: owns the memtable, its log, the list of live SSTables and the order of operations
 /// </summary>
-public sealed class LsmEngine
+public sealed class LsmEngine : IDisposable
 {
     private readonly string _dataPath;
     private readonly IMemTable _memTable;
     private readonly ICompactionStrategy _strategy;
+    private readonly WriteAheadLog _log;
 
     public LsmEngine(string dataPath, int memTableLimit, IMemTable memTable, ICompactionStrategy strategy)
     {
@@ -24,6 +26,9 @@ public sealed class LsmEngine
 
         Directory.CreateDirectory(dataPath);
         Refresh();
+
+        _log = new WriteAheadLog(dataPath);
+        ReplayLog();
     }
 
     public int MemTableLimit { get; }
@@ -39,12 +44,14 @@ public sealed class LsmEngine
     public void Put(int key, string value)
     {
         ThrowIfFull();
+        _log.Append(new Kvp(key, value, IsTombStoned: false));
         _memTable.Add(key, value);
     }
 
     public void Delete(int key)
     {
         ThrowIfFull();
+        _log.Append(new Kvp(key, "", IsTombStoned: true));
         _memTable.Remove(key);
     }
 
@@ -68,8 +75,12 @@ public sealed class LsmEngine
         }
 
         var table = SsTableWriter.Write(_memTable.GetSorted(), _dataPath, tier: 1);
-        _memTable.Clear();
         Refresh();
+
+        // Only now, with the new file written and read back, are the log and the memtable no longer needed.
+        // A crash before this line replays keys that are also in the file, with the same values.
+        _log.Clear();
+        _memTable.Clear();
         return table;
     }
 
@@ -92,6 +103,24 @@ public sealed class LsmEngine
         Refresh();
         var keySources = merged.ToDictionary(m => m.Entry.Key, m => plan.Inputs[m.Run].FileName);
         return new CompactionResult(plan.Inputs, output?.FileName, keySources);
+    }
+
+    /// <summary>
+    /// Closes the log. Nothing is flushed, because the log already has every key of the memtable.
+    /// </summary>
+    public void Dispose() => _log.Dispose();
+
+    /// <summary>
+    /// Puts the memtable back as it was when the app stopped
+    /// </summary>
+    private void ReplayLog()
+    {
+        // No limit check: these writes were already accepted, maybe with a higher limit than today's
+        foreach (var record in _log.Records)
+        {
+            if (record.IsTombStoned) _memTable.Remove(record.Key);
+            else _memTable.Add(record.Key, record.Value);
+        }
     }
 
     private string PathOf(SsTable table) => Path.Combine(_dataPath, table.FileName);
