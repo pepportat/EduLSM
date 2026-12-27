@@ -60,14 +60,8 @@ public sealed class LsmEngine : IDisposable
 
     public LookupResult Get(int key)
     {
-        var entry = _memTable.Get(key);
-        var probes = Search.SearchKey(key, _dataPath).ToList();
-
         // The memtable is newer than any file, and the files are searched newest first
-        var newest = entry ?? probes.Select(p => p.KeyValuePair).FirstOrDefault(kvp => kvp is not null);
-        var value = newest is null || newest.IsTombStoned ? null : newest.Value;
-
-        return new LookupResult(value, probes);
+        return new LookupResult(key, _memTable.Get(key), Search.SearchKey(key, _dataPath).ToList());
     }
 
     public SsTable Flush()

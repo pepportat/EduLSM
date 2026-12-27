@@ -48,7 +48,7 @@ public class SkipList : IMemTable
         //key not found
         if (node is null)
         {
-            _trace?.OnStep(new MemTableStep(StepKind.DeleteNotFound, $"[{key}] not found", null, Snapshot()));
+            _trace?.OnStep(new MemTableStep(StepKind.DeleteNotFound, $"[{key}] not in the memtable", null, Snapshot()));
             _trace?.OnStep(new MemTableStep(StepKind.InsertStart, $"Begin insert for [{key}]", null, Snapshot()));
             AddInternal(key, "", true);
             return;
@@ -75,7 +75,7 @@ public class SkipList : IMemTable
 
         if (node is null)
         {
-            _trace?.OnStep(new MemTableStep(StepKind.SearchMiss, $"[{key}] not found", null, Snapshot()));
+            _trace?.OnStep(new MemTableStep(StepKind.SearchMiss, $"[{key}] not in the memtable", null, Snapshot()));
             return null;
         }
 

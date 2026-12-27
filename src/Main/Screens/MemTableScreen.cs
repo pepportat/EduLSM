@@ -32,6 +32,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     private readonly TreeView _treeView = new(font);
     private readonly SkipListView _skipListView = new(font);
     private readonly LogView _logView = new(font);
+    private readonly SearchResultView _searchResultView = new(font);
 
     // Why the last insert or delete was refused, or empty
     private string[] _refusal = [];
@@ -122,6 +123,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             
             Steps.Clear();
             engine.Delete(int.Parse(uiState.Input));
+            uiState.LastSearch = null;
             uiState.CurrentStepIndex = 0;
             uiState.Input = "";
         }
@@ -154,6 +156,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             
             Steps.Clear();
             engine.Put(int.Parse(uiState.Input), value[..Math.Min(value.Length, 16)]);
+            uiState.LastSearch = null;
             uiState.CurrentStepIndex = 0;
             uiState.Input = "";
         }
@@ -178,7 +181,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     {
         _refusal = [];
         Steps.Clear();
-        uiState.SearchResults = engine.Get(int.Parse(uiState.Input)).Probes;
+        uiState.LastSearch = engine.Get(int.Parse(uiState.Input));
     }
 
     private bool TryGetCurrentStep(out MemTableStep step)
@@ -202,19 +205,27 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             DrawTextEx(font, $"Count: {engine.MemTableCount} - Max Count: {engine.MemTableLimit}", new Vector2(10, 10), fontSize, 2, Color.White);
             DrawTextEx(font, $"Input: {uiState.Input}", new Vector2(10, 10 + separatorHeight + fontSize), fontSize, 2, Color.White);
 
-            for (var i = 0; i < _refusal.Length; i++)
+            var y = 10 + 2 * (separatorHeight + fontSize);
+
+            foreach (var line in _refusal)
             {
-                DrawTextEx(font, _refusal[i], new Vector2(10, 10 + (i + 2) * (separatorHeight + fontSize)), 18, 1, Color.Gold);
+                DrawTextEx(font, line, new Vector2(10, y), 18, 1, Color.Gold);
+                y += separatorHeight + fontSize;
+            }
+
+            if (uiState.LastSearch is { } search)
+            {
+                y += 6 + _searchResultView.Draw(search, 10, y + 6);
             }
 
             for (var i = 0; i < Steps.Count; i++)
             {
                 var step = Steps[i];
 
-                int y = 10 + (i + 2 + _refusal.Length) * (separatorHeight + fontSize);
-
                 DrawTextEx(font, step.Description, new Vector2(10, y), fontSize, 2,
                     uiState.CurrentStepIndex == i ? Color.White : Color.Gray);
+
+                y += separatorHeight + fontSize;
             }
 
         EndScissorMode();
@@ -265,6 +276,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
                 engine.Flush();
                 Steps.Clear();
                 _refusal = [];
+                uiState.LastSearch = null;
             }
         );
         

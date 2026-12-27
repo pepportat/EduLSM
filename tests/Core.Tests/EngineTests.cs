@@ -185,4 +185,40 @@ public class EngineTests
 
         Assert.Equal(0, engine.MemTableCount);
     }
+
+    [Fact]
+    public void A_lookup_says_where_the_key_was_found()
+    {
+        using var folder = new TempFolder();
+        using var engine = Open(folder);
+
+        engine.Put(1, "old");
+        engine.Put(2, "b");
+        engine.Put(3, "c");
+        engine.Flush();
+        engine.Put(1, "new");
+        engine.Delete(2);
+        engine.Flush();
+        engine.Put(3, "newest");
+
+        var inNewestTable = engine.Get(1);
+        Assert.Null(inNewestTable.InMemTable);
+        Assert.Same(inNewestTable.Probes[0], inNewestTable.FoundIn);
+        Assert.Equal("old", inNewestTable.Probes[1].KeyValuePair?.Value);
+        Assert.Equal("new", inNewestTable.Value);
+
+        var deleted = engine.Get(2);
+        Assert.Same(deleted.Probes[0], deleted.FoundIn);
+        Assert.True(deleted.Newest?.IsTombStoned);
+        Assert.Null(deleted.Value);
+
+        var inMemTable = engine.Get(3);
+        Assert.Null(inMemTable.FoundIn);
+        Assert.Equal("newest", inMemTable.InMemTable?.Value);
+        Assert.Equal("newest", inMemTable.Value);
+
+        var missing = engine.Get(4);
+        Assert.Null(missing.FoundIn);
+        Assert.Null(missing.Newest);
+    }
 }

@@ -96,13 +96,13 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
             int ssTableX = x + i * CardSpacing;
             
             var ssTable = ssTables[i];
-            ssTableHeights.Add(DrawSsTable(ssTable, ssTableX, y + 44));
+            ssTableHeights.Add(DrawSsTable(ssTable, i + 1, ssTableX, y + 44));
         }
         
         return ssTableHeights.DefaultIfEmpty(0).Max() + 72;
     }
     
-    private int DrawSsTable(SsTable ssTable, int x, int y)
+    private int DrawSsTable(SsTable ssTable, int number, int x, int y)
     {
         var startingY = y;
         
@@ -111,7 +111,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
         var bloom = ssTable.BloomFilter;
         var meta = ssTable.Footer;
         
-        var searchResult = uiState.SearchResults.SingleOrDefault(s => s.FileName == ssTable.FileName);
+        var searchResult = uiState.LastSearch?.Probes.SingleOrDefault(s => s.FileName == ssTable.FileName);
         
         List<(int arrowY, int key)> arrowSources = [];
 
@@ -145,7 +145,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
             }
             
             DrawRectangleRounded(new Rectangle(x, y, CardWidth, headerHeight), 0.3f, 8, color);
-            DrawTextEx(font, $"Records: {meta.TotalRecordCount}  Sparse Index Count: {meta.BlockCount}",
+            DrawTextEx(font, $"#{number}  Records: {meta.TotalRecordCount}  Sparse Index: {meta.BlockCount}",
                 new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2, Color.White);
 
             return headerHeight;
@@ -349,6 +349,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
             {
                 var result = engine.Compact(engine.PendingCompaction!);
                 _compactionVisualizerData = new CompactionVisualizerData(result);
+                uiState.LastSearch = null;
             }
         );
         

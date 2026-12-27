@@ -79,6 +79,7 @@ public static class Search
 public record SearchResult(string FileName)
 {
     public string FileName { get; set; } = FileName;
+    public int Tier => FileNameHelpers.GetSsTableFileTier(FileName);
     public bool FoundInBloomFilter { get; set; } = false;
     public bool FoundInSparseIndex { get; set; } = false;
     public int? SparseIndexKey { get; set; } = null;

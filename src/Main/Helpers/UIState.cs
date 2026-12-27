@@ -1,4 +1,4 @@
-using Core.SSTables;
+using Core.Engine;
 using Raylib_cs;
 using static Raylib_cs.Raylib;
 
@@ -18,9 +18,9 @@ public class UIState
     public MouseCursor CurrentMouseCursor { get; set; } = MouseCursor.Default;
 
     /// <summary>
-    /// Set by a search on the memtable screen, shown on the SSTable screen
+    /// The last search, shown on both screens. A write, a flush or a compaction clears it, because it can be out of date.
     /// </summary>
-    public List<SearchResult> SearchResults { get; set; } = [];
+    public LookupResult? LastSearch { get; set; }
 
     public void SetCursor(MouseCursor? mouseCursor)
     {

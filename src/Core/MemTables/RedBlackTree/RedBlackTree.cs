@@ -42,7 +42,7 @@ public class RedBlackTree : IMemTable
         //key not found
         if (IsNil(searchNode))
         {
-            _trace?.OnStep(new MemTableStep(StepKind.DeleteNotFound, $"[{key}] not found", null, Snapshot()));
+            _trace?.OnStep(new MemTableStep(StepKind.DeleteNotFound, $"[{key}] not in the memtable", null, Snapshot()));
             _trace?.OnStep(new MemTableStep(StepKind.InsertStart, $"Begin insert for [{key}]", null, Snapshot()));
             AddInternal(key, "", true);
             return;
@@ -69,7 +69,7 @@ public class RedBlackTree : IMemTable
 
         if (IsNil(sNode))
         {
-            _trace?.OnStep(new MemTableStep(StepKind.SearchMiss, $"[{key}] not found", null, Snapshot()));
+            _trace?.OnStep(new MemTableStep(StepKind.SearchMiss, $"[{key}] not in the memtable", null, Snapshot()));
             return null;
         }
         
