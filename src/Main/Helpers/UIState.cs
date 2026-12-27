@@ -13,7 +13,6 @@ public class UIState
     public int ScreenWidth { get; set; } = 1200;
     public int ScreenHeight { get; set; } = 800;
     public string Input { get; set; } = string.Empty;
-    public int CurrentStepIndex { get; set; } = 0;
     public UITab CurrentTab { get; set; } = UITab.MemTable;
     public MouseCursor CurrentMouseCursor { get; set; } = MouseCursor.Default;
 
