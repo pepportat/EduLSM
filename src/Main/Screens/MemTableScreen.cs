@@ -16,6 +16,8 @@ namespace Main.Screens;
 
 public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder recorder, Font font)
 {
+    private const int LineHeight = 26;
+
     private Camera2D _memTableCamera = new()
     {
         Offset = new Vector2(0, ActionBar.Bottom + 30), // room for the bars and the log row
@@ -32,6 +34,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     private readonly TreeView _treeView = new(font);
     private readonly SkipListView _skipListView = new(font);
     private readonly LogView _logView = new(font);
+    private readonly KeyInput _keyInput = new(uiState, font);
     private readonly SearchResultView _searchResultView = new(font);
     private readonly StepPlayer _player = new(uiState, recorder, font);
 
@@ -48,7 +51,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
            HandleCameraPan(ref _memTableCamera);
         }
 
-        float wheel = GetMouseWheelMove();
+        var wheel = GetMouseWheelMove();
         if (wheel != 0)
         {
             if (CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, uiState.ScreenHeight)))
@@ -69,17 +72,19 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             Rlgl.PushMatrix();
                 Rlgl.Translatef(1000, 2600, 0);
                 Rlgl.Rotatef(90, 1, 0, 0);
-                DrawGridCustom(200, 50, Color.DarkGray);
+                DrawGridCustom(200, 50, Palette.Grid);
             Rlgl.PopMatrix();
 
             DrawSnapshot();
         EndMode2D();
 
         BeginMode2D(_leftPanelCamera);
-            DrawLeftPanel(UIState.LeftPanelWidth, 20, 4);
+            DrawLeftPanel(UIState.LeftPanelWidth);
         EndMode2D();
 
+        _keyInput.Draw(UIState.LeftPanelWidth, Insert, Delete, Search);
         _player.Draw(UIState.LeftPanelWidth);
+        DrawLine(UIState.LeftPanelWidth, TopBar.Height, UIState.LeftPanelWidth, uiState.ScreenHeight, Palette.Line);
 
         _logView.Draw(engine.LogRecords, UIState.LeftPanelWidth + 10, uiState.ScreenWidth - UIState.LeftPanelWidth - 20);
 
@@ -87,18 +92,23 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 
         if (TryGetCurrentStep(out var currentStep))
         {
-            DrawTextEx(font, currentStep.Description, new Vector2(UIState.LeftPanelWidth + 10, ActionBar.Bottom + 10), 20, 2, Color.White);
+            DrawTextEx(font, currentStep.Description, new Vector2(UIState.LeftPanelWidth + 10, ActionBar.Bottom + 10), 20, 2, Palette.Text);
+        }
+        else if (engine.MemTableCount == 0)
+        {
+            DrawTextEx(font, "The memtable is empty. Type a key and press Enter to insert it.",
+                new Vector2(UIState.LeftPanelWidth + 10, ActionBar.Bottom + 10), 18, 1, Palette.QuietText);
         }
 
         DrawTextEx(font,
-            "LB - Pan | MW - Zoom | Enter - Insert | R - Remove | S - Search | Up/Down - Step selection",
-            new Vector2(UIState.LeftPanelWidth + 10, uiState.ScreenHeight - 28), 18, 2, Color.Gray);
+            "Drag to pan. Wheel to zoom. Hover a key for its value. Up and Down change the step.",
+            new Vector2(UIState.LeftPanelWidth + 10, uiState.ScreenHeight - 26), 16, 1, Palette.QuietText);
     }
 
     private void HandleMemTableInput()
     {
-        int key = GetKeyPressed();
-        char c = (char)key;
+        var key = GetKeyPressed();
+        var c = (char)key;
         
         // Check if more characters can be added
         if (c is >= '0' and <= '9' && (uiState.Input.Length < UIState.MaxInputChars))
@@ -113,44 +123,43 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             _refusal = [];
         }
             
-        if (IsKeyPressed(KeyboardKey.S) && uiState.Input.Length > 0)
+        if (uiState.Input.Length == 0) return;
+
+        if (IsKeyPressed(KeyboardKey.Enter)) Insert();
+        else if (IsKeyPressed(KeyboardKey.R)) Delete();
+        else if (IsKeyPressed(KeyboardKey.S)) Search();
+    }
+
+    private void Insert()
+    {
+        if (engine.MemTableFull)
         {
-            Search();
-            _player.Restart();
-            uiState.Input = "";
-        }
-            
-        if (IsKeyPressed(KeyboardKey.R) && uiState.Input.Length > 0)
-        {
-            if (engine.MemTableFull)
-            {
-                Refuse("deleted");
-                return;
-            }
-            
-            Steps.Clear();
-            engine.Delete(int.Parse(uiState.Input));
-            uiState.LastSearch = null;
-            _player.Restart();
-            uiState.Input = "";
+            Refuse("inserted");
+            return;
         }
 
-        if (IsKeyPressed(KeyboardKey.Enter) && uiState.Input.Length > 0)
-        {
-            if (engine.MemTableFull)
-            {
-                Refuse("inserted");
-                return;
-            }
+        var value = _faker.Random.Word();
 
-            var value = _faker.Random.Word();
-            
-            Steps.Clear();
-            engine.Put(int.Parse(uiState.Input), value[..Math.Min(value.Length, 16)]);
-            uiState.LastSearch = null;
-            _player.Restart();
-            uiState.Input = "";
+        Steps.Clear();
+        engine.Put(int.Parse(uiState.Input), value[..Math.Min(value.Length, 16)]);
+        uiState.LastSearch = null;
+        _player.Restart();
+        uiState.Input = "";
+    }
+
+    private void Delete()
+    {
+        if (engine.MemTableFull)
+        {
+            Refuse("deleted");
+            return;
         }
+
+        Steps.Clear();
+        engine.Delete(int.Parse(uiState.Input));
+        uiState.LastSearch = null;
+        _player.Restart();
+        uiState.Input = "";
     }
 
     /// <summary>
@@ -173,6 +182,8 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         _refusal = [];
         Steps.Clear();
         uiState.LastSearch = engine.Get(int.Parse(uiState.Input));
+        _player.Restart();
+        uiState.Input = "";
     }
 
     private bool TryGetCurrentStep(out MemTableStep step)
@@ -187,62 +198,67 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         return false;
     }
 
-    private void DrawLeftPanel(int width, int fontSize = 16, int separatorHeight = 2)
+    private void DrawLeftPanel(int width)
     {
         BeginScissorMode(0, 0, width, uiState.ScreenHeight * 2);
 
-            DrawRectangle(0, 0, width, uiState.ScreenHeight * 2, Color.Black);
-            DrawRectangleLines(0, 0, width, uiState.ScreenHeight * 2, Color.White);
-            DrawTextEx(font, $"Count: {engine.MemTableCount} - Max Count: {engine.MemTableLimit}", new Vector2(10, TopBar.Height + 10), fontSize, 2, Color.White);
-            DrawTextEx(font, $"Input: {uiState.Input}", new Vector2(10, TopBar.Height + 10 + separatorHeight + fontSize), fontSize, 2, Color.White);
+            DrawRectangle(0, 0, width, uiState.ScreenHeight * 2, Palette.Bar);
 
-            var y = TopBar.Height + 10 + 2 * (separatorHeight + fontSize);
+            var y = KeyInput.Bottom + 10;
 
             foreach (var line in _refusal)
             {
-                DrawTextEx(font, line, new Vector2(10, y), 18, 1, Color.Gold);
-                y += separatorHeight + fontSize;
+                DrawTextEx(font, line, new Vector2(12, y), 18, 1, Palette.Warning);
+                y += LineHeight;
             }
 
             if (uiState.LastSearch is { } search)
             {
-                y += 6 + _searchResultView.Draw(search, 10, y + 6);
+                y += 6 + _searchResultView.Draw(search, 12, y + 6);
             }
 
             for (var i = 0; i < Steps.Count; i++)
             {
-                var step = Steps[i];
-
-                DrawTextEx(font, step.Description, new Vector2(10, y), fontSize, 2,
-                    _player.Index == i ? Color.White : Color.Gray);
-
-                var row = new Rectangle(0, y + _leftPanelCamera.Offset.Y, width, separatorHeight + fontSize);
-                
-                if (CheckCollisionPointRec(GetMousePosition(), row) && GetMousePosition().Y > TopBar.Height && !_player.IsMouseOver())
-                {
-                    uiState.SetCursor(MouseCursor.PointingHand);
-                    if (IsMouseButtonPressed(MouseButton.Left)) _player.GoTo(i);
-                }
-
-                if (_player.Index == i && _scrolledTo != i)
-                {
-                    // The first step scrolls to the top, so the input shows too
-                    ScrollTo(i == 0 ? TopBar.Height : y, y + separatorHeight + fontSize);
-                    _scrolledTo = i;
-                }
-
-                y += separatorHeight + fontSize;
+                DrawStep(i, y, width);
+                y += LineHeight;
             }
 
         EndScissorMode();
     }
 
+    private void DrawStep(int index, int y, int width)
+    {
+        var active = _player.Index == index;
+        var mouse = GetMousePosition();
+        var row = new Rectangle(0, y + _leftPanelCamera.Offset.Y, width, LineHeight);
+
+        if (active)
+        {
+            DrawRectangle(6, y, width - 12, LineHeight, Palette.Node);
+        }
+
+        DrawTextEx(font, Steps[index].Description, new Vector2(12, y + 4), 18, 1, active ? Palette.Text : Palette.QuietText);
+
+        if (CheckCollisionPointRec(mouse, row) && mouse.Y > KeyInput.Bottom && !_player.IsMouseOver())
+        {
+            uiState.SetCursor(MouseCursor.PointingHand);
+            if (IsMouseButtonPressed(MouseButton.Left)) _player.GoTo(index);
+        }
+
+        if (active && _scrolledTo != index)
+        {
+            // The first step scrolls to the top, so the search result shows too
+            ScrollTo(index == 0 ? KeyInput.Bottom : y, y + LineHeight);
+            _scrolledTo = index;
+        }
+    }
+
     /// <summary>
-    /// Moves the left panel just enough to show everything from top to bottom between the top bar and the player
+    /// Moves the left panel just enough to show everything from top to bottom between the input and the player
     /// </summary>
     private void ScrollTo(int top, int bottom)
     {
-        var offset = Math.Max(_leftPanelCamera.Offset.Y, TopBar.Height - top);
+        var offset = Math.Max(_leftPanelCamera.Offset.Y, KeyInput.Bottom - top);
         _leftPanelCamera.Offset.Y = Math.Min(offset, uiState.ScreenHeight - StepPlayer.Height - bottom);
     }
 
@@ -278,13 +294,15 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 
     private void DrawFlushButton()
     {
-        ActionBar.Draw(UIState.LeftPanelWidth, uiState.ScreenWidth - UIState.LeftPanelWidth, FlushText(), font);
+        var blocked = engine is { MemTableFull: true, PendingCompaction: not null };
 
-        var mouseCursor = Button.DrawActionButton(
-            uiState.ScreenWidth - 100 - 10,
+        ActionBar.Draw(UIState.LeftPanelWidth, uiState.ScreenWidth - UIState.LeftPanelWidth, FlushText(),
+            blocked ? Palette.Warning : Palette.Text, font);
+
+        Button.DrawActionButton(
+            uiState,
             "Flush",
-            0,
-            engine.MemTableFull && engine.PendingCompaction is null,
+            engine is { MemTableFull: true, PendingCompaction: null },
             font,
             () =>
             {
@@ -296,7 +314,5 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
                 uiState.LastSearch = null;
             }
         );
-        
-        uiState.SetCursor(mouseCursor);
     }
 }

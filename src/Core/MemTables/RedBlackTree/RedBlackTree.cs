@@ -215,7 +215,7 @@ public class RedBlackTree : IMemTable
             
             if (uncle.Color == NodeColor.Red) //Case 1: uncle is RED
             {
-                _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 1{(pLeft ? "" : "m")}: Uncle RED — recolour parent/uncle BLACK, grandparent RED", node.Parent.Parent.Key, Snapshot()));
+                _trace?.OnStep(new MemTableStep(StepKind.FixupCase, "Case 1: the uncle is red, so recolor", node.Parent.Parent.Key, Snapshot()));
                 
                 node.Parent.Color = NodeColor.Black;
                 _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, Snapshot()));
@@ -235,11 +235,11 @@ public class RedBlackTree : IMemTable
                     if (node == node.Parent.Right)
                     {
                         node = node.Parent;
-                        _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 2a: node is right child — left-rotate parent [{node.Key}]", node.Key, Snapshot()));
+                        _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 2: bent line, rotate [{node.Key}]", node.Key, Snapshot()));
                         RotateLeft(node);
                     }
                     
-                    _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 3a: Left-line — recolour + right-rotate grandparent [{node.Parent.Parent.Key}]", node.Parent.Parent.Key, Snapshot()));
+                    _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 3: straight line, rotate [{node.Parent.Parent.Key}]", node.Parent.Parent.Key, Snapshot()));
                     
                     
                     
@@ -256,11 +256,11 @@ public class RedBlackTree : IMemTable
                     if (node == node.Parent.Left)
                     {
                         node = node.Parent;
-                        _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 2b: node is left child — right-rotate parent [{node.Key}]", node.Key, Snapshot()));
+                        _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 2: bent line, rotate [{node.Key}]", node.Key, Snapshot()));
                         RotateRight(node);
                     }
                     
-                    _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 3b: Right-line — recolour + left-rotate grandparent [{node.Parent.Parent.Key}]", node.Parent.Parent.Key, Snapshot()));
+                    _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 3: straight line, rotate [{node.Parent.Parent.Key}]", node.Parent.Parent.Key, Snapshot()));
                     
                     node.Parent.Color = NodeColor.Black;
                     _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, Snapshot()));

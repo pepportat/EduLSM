@@ -1,6 +1,7 @@
 using System.Numerics;
 using Core.Engine;
 using Core.SSTables;
+using Main.Helpers;
 using Raylib_cs;
 using static Raylib_cs.Raylib;
 
@@ -17,15 +18,12 @@ public class SearchResultView(Font font)
     private const int RowHeight = 22;
     private const int ResultColumn = 110;
 
-    private static readonly Color FoundColor = new(52, 211, 153, 255);
-    private static readonly Color DeletedColor = new(248, 113, 113, 255);
-
     /// <returns>The height it takes</returns>
     public int Draw(LookupResult result, int x, int y)
     {
         var top = y;
 
-        DrawTextEx(font, Title(result), new Vector2(x, y), TitleSize, 1, ColorOf(result, Color.Gold));
+        DrawTextEx(font, Title(result), new Vector2(x, y), TitleSize, 1, ColorOf(result, Palette.Warning));
         y += TitleSize + 8;
 
         DrawRow("MemTable", MemTableText(result), result.InMemTable is not null);
@@ -47,7 +45,7 @@ public class SearchResultView(Font font)
 
         void DrawRow(string where, string what, bool isAnswer)
         {
-            var color = isAnswer ? ColorOf(result, Color.White) : Color.Gray;
+            var color = isAnswer ? ColorOf(result, Palette.Text) : Palette.QuietText;
             DrawTextEx(font, where, new Vector2(x, y), RowSize, 1, color);
             DrawTextEx(font, what, new Vector2(x + ResultColumn, y), RowSize, 1, color);
             y += RowHeight;
@@ -73,13 +71,14 @@ public class SearchResultView(Font font)
             return missing;
         }
 
-        return entry.IsTombStoned ? DeletedColor : FoundColor;
+        return entry.IsTombStoned ? Palette.Deleted : Palette.Found;
     }
 
     private static string MemTableText(LookupResult result) =>
         result.InMemTable is null ? "Not here" : AnswerText(result);
 
-    private static string TableText(LookupResult result, SearchResult probe)
+    /// <summary>What the search did in one SSTable</summary>
+    public static string TableText(LookupResult result, SearchResult probe)
     {
         if (!probe.FoundInBloomFilter)
         {

@@ -19,7 +19,7 @@ public class TreeView(Font font)
 
         if (step.Key is not null && layout.TryGetValue(step.Key.Value, out var node))
         {
-            DrawRing(new Vector2((int)node.Position.X, (int)node.Position.Y), 28, 34, 0, 360, 24, GetStepNodeColor(step.Kind));
+            DrawRing(new Vector2((int)node.Position.X, (int)node.Position.Y), 24, 28, 0, 360, 32, GetStepNodeColor(step.Kind));
         }
     }
 
@@ -37,27 +37,31 @@ public class TreeView(Font font)
 
         foreach (var kv in layout)
         {
-            AddOnHoverForNodes(kv.Value, camera, fontSize: 20);
+            AddOnHoverForNodes(kv.Value, camera);
         }
     }
 
     private void DrawNode(NodeSnapshot node, int radius = 20, int fontSize = 10)
     {
-        var nodeColor = node.Color == NodeColor.Black ? new Color(30, 41, 59, 255) : new Color(220, 38, 38, 255);
+        var nodeColor = node.Color == NodeColor.Black ? Palette.Node : Palette.RedNode;
 
         int circleX = (int)node.Position.X;
         int circleY = (int)node.Position.Y;
 
         DrawCircle(circleX, circleY, radius, nodeColor);
+        DrawRing(new Vector2(circleX, circleY), radius - 1, radius, 0, 360, 32, node.IsTombstone ? Palette.Deleted : Palette.Border);
 
         var textWidth = MeasureTextEx(font, $"{node.Key}", fontSize, 2).X;
 
         DrawTextEx(font, $"{node.Key}", new(circleX - textWidth / 2f, circleY - fontSize / 2f), fontSize, 2,
-            Color.White);
+            Palette.Text);
 
         if (node.IsTombstone)
         {
-            DrawTextEx(font, "t", new(circleX + 8, circleY - 20), 15, 2, Color.White);
+            DrawLineEx(new Vector2(circleX - textWidth / 2f - 2, circleY), new Vector2(circleX + textWidth / 2f + 2, circleY), 2, Palette.Text);
+
+            var labelWidth = MeasureTextEx(font, "deleted", 14, 1).X;
+            DrawTextEx(font, "deleted", new Vector2(circleX - labelWidth / 2f, circleY + radius + 3), 14, 1, Palette.Deleted);
         }
     }
 
@@ -70,11 +74,11 @@ public class TreeView(Font font)
             start,
             end,
             1.5f,
-            Color.White
+            Palette.Border
         );
     }
 
-    private void AddOnHoverForNodes(NodeSnapshot node, Camera2D camera, int radius = 20, int fontSize = 10)
+    private void AddOnHoverForNodes(NodeSnapshot node, Camera2D camera, int radius = 20)
     {
         int circleX = (int)node.Position.X;
         int circleY = (int)node.Position.Y;
@@ -83,8 +87,8 @@ public class TreeView(Font font)
         var mouseWorldPos = GetScreenToWorld2D(mousePos, camera); // Convert mouse to world coords
         if (CheckCollisionPointRec(mouseWorldPos, new Rectangle(circleX - radius, circleY - radius, radius * 2, radius * 2)))
         {
-            DrawCircleLines(circleX, circleY, radius, Color.White);
-            DrawTextEx(font, $"{node.Value}", new(circleX + 15, circleY - 30), fontSize, 2, Color.White);
+            DrawCircleLines(circleX, circleY, radius, Palette.Text);
+            Tooltip.Draw(node.IsTombstone ? "Deleted" : node.Value, circleX + 18, circleY - 40, font);
         }
     }
 }

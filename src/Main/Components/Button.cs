@@ -1,4 +1,5 @@
 using System.Numerics;
+using Main.Helpers;
 using Raylib_cs;
 using static Raylib_cs.Raylib;
 
@@ -6,34 +7,38 @@ namespace Main.Components;
 
 public static class Button
 {
-    public static MouseCursor? DrawActionButton(int x, string label, int slot, bool enabled, Font font, Action onClick)
+    private const int ActionWidth = 100;
+    private const int ActionHeight = 40;
+
+    /// <summary>
+    /// The one important button of a screen, at the right end of the action bar
+    /// </summary>
+    public static void DrawActionButton(UIState uiState, string label, bool enabled, Font font, Action onClick)
     {
-        const int w = 100, h = 40;
-        int y = ActionBar.Top + 10 + slot * (h + 10);
-        var rect = new Rectangle(x, y, w, h);
-        
-        DrawRectangleRounded(rect, 0.4f, 10, enabled ? Color.Red : Color.Gray);
-        var tw = MeasureTextEx(font, label, 20, 2).X;
-        
-        DrawTextEx(font, label, new Vector2(x + (w - tw) / 2f, y + 10), 20, 2,
-            enabled ? Color.White : Color.LightGray);
+        var area = new Rectangle(uiState.ScreenWidth - ActionWidth - 10, ActionBar.Top + 10, ActionWidth, ActionHeight);
+        Draw(uiState, area, label, 20, enabled ? Palette.Action : Palette.Node, enabled, font, onClick);
+    }
 
+    public static void Draw(UIState uiState, Rectangle area, string label, int fontSize, bool enabled, Font font, Action onClick) =>
+        Draw(uiState, area, label, fontSize, Palette.Node, enabled, font, onClick);
 
-        if (enabled && CheckCollisionPointRec(GetMousePosition(), rect))
+    private static void Draw(UIState uiState, Rectangle area, string label, int fontSize, Color fill, bool enabled, Font font, Action onClick)
+    {
+        var hovered = CheckCollisionPointRec(GetMousePosition(), area);
+        var size = MeasureTextEx(font, label, fontSize, 1);
+
+        DrawRectangleRec(area, fill);
+        DrawRectangleLinesEx(area, 1, hovered && enabled ? Palette.Text : Palette.Border);
+        DrawTextEx(font, label, new Vector2(area.X + (area.Width - size.X) / 2, area.Y + (area.Height - size.Y) / 2), fontSize, 1,
+            enabled ? Palette.Text : Palette.QuietText);
+
+        if (!hovered) return;
+
+        uiState.SetCursor(enabled ? MouseCursor.PointingHand : MouseCursor.NotAllowed);
+
+        if (enabled && IsMouseButtonPressed(MouseButton.Left))
         {
-            DrawRectangleRoundedLines(rect, 0.4f, 10, Color.White);
-            if (IsMouseButtonPressed(MouseButton.Left))
-            {
-                onClick();
-            }
-            return MouseCursor.PointingHand;
+            onClick();
         }
-
-        if (CheckCollisionPointRec(GetMousePosition(), rect))
-        {
-            return MouseCursor.NotAllowed;
-        }
-
-        return null;
     }
 }

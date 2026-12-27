@@ -21,13 +21,6 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
     private const int BoxPadding = 10;
     private const int BoxFontSize = 16;
 
-    private static readonly Color BarColor = new(11, 17, 32, 255);
-    private static readonly Color LineColor = new(51, 65, 85, 255);
-    private static readonly Color ArrowColor = new(100, 116, 139, 255);
-    private static readonly Color BoxColor = new(15, 23, 42, 255);
-    private static readonly Color ActiveBoxColor = new(30, 41, 59, 255);
-    private static readonly Color EmptyPartColor = new(51, 65, 85, 255);
-
     /// <param name="Limit">How many fit before it is full, or null when there is no limit</param>
     private record Place(string Name, int Count, int? Limit, UITab Tab, bool HasAnswer = false)
     {
@@ -36,8 +29,8 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
 
     public void Draw()
     {
-        DrawRectangle(0, 0, uiState.ScreenWidth, Height, BarColor);
-        DrawLine(0, Height, uiState.ScreenWidth, Height, LineColor);
+        DrawRectangle(0, 0, uiState.ScreenWidth, Height, Palette.Bar);
+        DrawLine(0, Height, uiState.ScreenWidth, Height, Palette.Line);
 
         DrawTabs();
         DrawPath();
@@ -48,7 +41,7 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
         var x = DrawTab("MemTable", UITab.MemTable, 0);
         x = DrawTab("SSTables", UITab.SSTable, x);
 
-        DrawTextEx(font, "Tab key switches", new Vector2(x + 10, (Height - BoxFontSize) / 2f), BoxFontSize, 1, Color.Gray);
+        DrawTextEx(font, "Tab key switches", new Vector2(x + 10, (Height - BoxFontSize) / 2f), BoxFontSize, 1, Palette.QuietText);
     }
 
     /// <returns>Where the next tab starts</returns>
@@ -59,11 +52,11 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
         var hovered = OpenOnClick(new Rectangle(x, 0, width, Height), tab);
 
         DrawTextEx(font, label, new Vector2(x + TabPadding, (Height - TabFontSize) / 2f), TabFontSize, 1,
-            active || hovered ? Color.White : Color.Gray);
+            active || hovered ? Palette.Text : Palette.QuietText);
 
         if (active)
         {
-            DrawRectangle(x, Height - 3, width, 3, Color.White);
+            DrawRectangle(x, Height - 3, width, 3, Palette.Text);
         }
 
         return x + width;
@@ -109,7 +102,7 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
         var box = new Rectangle(x, (Height - BoxHeight) / 2f, width, BoxHeight);
         var active = uiState.CurrentTab == place.Tab;
         var hovered = OpenOnClick(box, place.Tab);
-        var border = hovered ? Color.White : ArrowColor;
+        var border = hovered ? Palette.Text : Palette.Border;
 
         // The place where the last search found its answer gets the color of that answer
         if (place.HasAnswer)
@@ -117,9 +110,9 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
             border = SearchResultView.ColorOf(uiState.LastSearch!, border);
         }
 
-        DrawRectangleRec(box, active ? ActiveBoxColor : BoxColor);
+        DrawRectangleRec(box, active ? Palette.Node : Palette.Card);
         DrawRectangleLinesEx(box, place.HasAnswer ? 2 : 1, border);
-        DrawTextEx(font, place.Text, new Vector2(x + BoxPadding, box.Y + (place.Limit is null ? 14 : 9)), BoxFontSize, 1, Color.White);
+        DrawTextEx(font, place.Text, new Vector2(x + BoxPadding, box.Y + (place.Limit is null ? 14 : 9)), BoxFontSize, 1, Palette.Text);
 
         if (place.Limit is { } limit)
         {
@@ -128,17 +121,17 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
     }
 
     /// <summary>
-    /// One short line for each key or table that fits. All of them turn gold when it is full.
+    /// One short line for each key or table that fits. All of them turn amber when it is full.
     /// </summary>
     private static void DrawParts(int count, int limit, int x, int y, int width)
     {
         const int gap = 2;
         var step = (width + gap) / (float)limit;
-        var color = count >= limit ? Color.Gold : Color.White;
+        var color = count >= limit ? Palette.Warning : Palette.Text;
 
         for (var i = 0; i < limit; i++)
         {
-            DrawRectangleRec(new Rectangle(x + i * step, y, step - gap, 4), i < count ? color : EmptyPartColor);
+            DrawRectangleRec(new Rectangle(x + i * step, y, step - gap, 4), i < count ? color : Palette.Line);
         }
     }
 
@@ -147,8 +140,8 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
         const int y = Height / 2;
         var end = x + width - 5;
 
-        DrawLineEx(new Vector2(x + 5, y), new Vector2(end - 6, y), 2, ArrowColor);
-        DrawTriangle(new Vector2(end - 7, y - 5), new Vector2(end - 7, y + 5), new Vector2(end, y), ArrowColor);
+        DrawLineEx(new Vector2(x + 5, y), new Vector2(end - 6, y), 2, Palette.Border);
+        DrawTriangle(new Vector2(end - 7, y - 5), new Vector2(end - 7, y + 5), new Vector2(end, y), Palette.Border);
     }
 
     /// <returns>True when the mouse is over the area</returns>

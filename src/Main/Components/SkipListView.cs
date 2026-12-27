@@ -18,9 +18,6 @@ public class SkipListView(Font font)
     private const int LevelHeight = BoxHeight + 20;
     private const int FontSize = 18;
 
-    private static readonly Color NodeColor = new(30, 41, 59, 255);
-    private static readonly Color EndColor = new(15, 23, 42, 255);
-
     public void Draw(SkipListSnapshot list, MemTableStep step, Camera2D camera)
     {
         // The head is column 0, then the nodes in key order, then the end
@@ -29,8 +26,8 @@ public class SkipListView(Font font)
 
         for (var level = 0; level < list.Levels.Count; level++)
         {
-            DrawBox(0, level, $"L{level}", NodeColor, Color.Gray);
-            DrawBox(endColumn, level, "end", EndColor, Color.Gray);
+            DrawBox(0, level, $"L{level}", Palette.Node, Palette.Border);
+            DrawBox(endColumn, level, "end", Palette.Card, Palette.Border);
         }
 
         foreach (var node in list.Nodes)
@@ -39,13 +36,14 @@ public class SkipListView(Font font)
             {
                 // A new node is linked one level at a time. Until then the box stays empty.
                 var linked = list.Levels[level].Contains(node.Key);
-                DrawBox(columns[node.Key], level, linked ? $"{node.Key}" : "", linked ? NodeColor : Color.Blank, linked ? Color.White : Color.DarkGray);
+                var border = node.IsTombstone ? Palette.Deleted : Palette.QuietText;
+                DrawBox(columns[node.Key], level, linked ? $"{node.Key}" : "", linked ? Palette.Node : Color.Blank, linked ? border : Palette.Line);
             }
 
             if (node.IsTombstone)
             {
-                var top = Box(columns[node.Key], node.Height - 1);
-                DrawTextEx(font, "t", new Vector2(top.X + BoxWidth - 9, top.Y), 15, 2, Color.White);
+                var bottom = Box(columns[node.Key], 0);
+                DrawTextEx(font, "deleted", new Vector2(bottom.X, bottom.Y + BoxHeight + 4), 14, 1, Palette.Deleted);
             }
         }
 
@@ -86,7 +84,7 @@ public class SkipListView(Font font)
         var size = MeasureTextEx(font, text, FontSize, 1);
         var scale = Math.Min(1, (BoxWidth - 6) / Math.Max(size.X, 1));
         var position = new Vector2(box.X + (BoxWidth - size.X * scale) / 2, box.Y + (BoxHeight - size.Y * scale) / 2);
-        DrawTextEx(font, text, position, FontSize * scale, scale, Color.White);
+        DrawTextEx(font, text, position, FontSize * scale, scale, Palette.Text);
     }
 
     private static void DrawLink(int fromColumn, int toColumn, int level)
@@ -95,9 +93,9 @@ public class SkipListView(Font font)
         var to = Box(toColumn, level);
         var y = from.Y + BoxHeight / 2f;
 
-        DrawLineEx(new Vector2(from.X + BoxWidth, y), new Vector2(to.X, y), 1.5f, Color.White);
-        DrawLineEx(new Vector2(to.X - 6, y - 4), new Vector2(to.X, y), 1.5f, Color.White);
-        DrawLineEx(new Vector2(to.X - 6, y + 4), new Vector2(to.X, y), 1.5f, Color.White);
+        DrawLineEx(new Vector2(from.X + BoxWidth, y), new Vector2(to.X, y), 1.5f, Palette.QuietText);
+        DrawLineEx(new Vector2(to.X - 6, y - 4), new Vector2(to.X, y), 1.5f, Palette.QuietText);
+        DrawLineEx(new Vector2(to.X - 6, y + 4), new Vector2(to.X, y), 1.5f, Palette.QuietText);
     }
 
     /// <summary>
@@ -115,7 +113,7 @@ public class SkipListView(Font font)
             ? Box(column, step.Level.Value)
             : Tower(column, list.Nodes.First(n => n.Key == step.Key).Height);
 
-        DrawRectangleLinesEx(new Rectangle(area.X - 5, area.Y - 5, area.Width + 10, area.Height + 10), 4, GetStepNodeColor(step.Kind));
+        DrawRectangleLinesEx(new Rectangle(area.X - 5, area.Y - 5, area.Width + 10, area.Height + 10), 3, GetStepNodeColor(step.Kind));
     }
 
     private void DrawValueOnHover(SkipListTower node, int column, Camera2D camera)
@@ -124,7 +122,7 @@ public class SkipListView(Font font)
 
         if (CheckCollisionPointRec(GetScreenToWorld2D(GetMousePosition(), camera), tower))
         {
-            DrawTextEx(font, node.Value, new Vector2(tower.X, BottomLevelY + BoxHeight + 10), 20, 2, Color.White);
+            Tooltip.Draw(node.IsTombstone ? "Deleted" : node.Value, tower.X, BottomLevelY + BoxHeight + 10, font);
         }
     }
 }

@@ -35,7 +35,7 @@ class Program
             uiState.CurrentMouseCursor = MouseCursor.Default; // Buttons set it again while hovered
             
             BeginDrawing();
-                ClearBackground(new Color(3, 7, 18, 255));
+                ClearBackground(Palette.Background);
 
                 app.Draw();
             

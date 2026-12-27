@@ -1,6 +1,7 @@
 using System.Numerics;
 using Core.Compaction;
 using Core.Engine;
+using Core.SSTables.IoHelpers;
 using Core.SSTables.Structure;
 using Main.Components;
 using Main.Helpers;
@@ -14,10 +15,12 @@ namespace Main.Screens;
 
 public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, Font font)
 {
-    private const int CardWidth = 400;
-    private const int CardSpacing = CardWidth + 60;
-    private const int StartX = 40;
-    private const int StartY = 40;
+    private const int CardWidth = 340;
+    private const int CardGap = 40;
+    private const int CardSpacing = CardWidth + CardGap;
+    private const int StartX = 20;
+    private const int StartY = 20;
+    private const int FooterHeight = 32;
     private const int FontSize = 16;
     private const int RowHeight = 22;
     private const int SectionPadding = 10;
@@ -56,7 +59,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
                 Rlgl.Translatef(-500, 4500, 0);
                 Rlgl.Rotatef(90, 0, 0, 1);
                 Rlgl.Rotatef(90, 1, 0, 0);
-                DrawGridCustom(200, 50, Color.DarkGray);
+                DrawGridCustom(200, 50, Palette.Grid);
             Rlgl.PopMatrix();
             
             var runningY = StartY;
@@ -68,7 +71,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
 
         EndMode2D();
         
-        ActionBar.Draw(0, uiState.ScreenWidth, CompactText(), font);
+        ActionBar.Draw(0, uiState.ScreenWidth, CompactText(), Palette.Text, font);
 
         if (_compactionVisualizerData is null)
         {
@@ -79,6 +82,12 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
             DrawFileCleanupButton();
         }
 
+        if (!ShownTiers.Any())
+        {
+            DrawTextEx(font, "There are no SSTables yet. Fill the memtable and flush it to write the first one.",
+                new Vector2(StartX, ActionBar.Bottom + StartY), 18, 1, Palette.QuietText);
+        }
+
         DrawDataPath();
     }
 
@@ -86,10 +95,11 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
     {
         List<int> ssTableHeights = [];
         
-        DrawTextEx(font, $"Tier {tier} (newest to oldest)", new Vector2(x, y), 28, 2, Color.White);
+        DrawTextEx(font, $"Tier {tier}", new Vector2(x, y), 24, 1, Palette.Text);
+        DrawTextEx(font, ssTables.Count == 1 ? "1 table" : $"{ssTables.Count} tables, newest first", new Vector2(x + 80, y + 6), FontSize, 1, Palette.QuietText);
         
-        var allSsTableWidth = ssTables.Count * CardSpacing;
-        DrawLine(x, y + 34, x + allSsTableWidth, y + 34, Color.White);
+        var allSsTableWidth = ssTables.Count * CardSpacing - CardGap;
+        DrawLine(x, y + 34, x + allSsTableWidth, y + 34, Palette.Line);
         
         for (var i = 0; i < ssTables.Count; i++)
         {
@@ -111,7 +121,13 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
         var bloom = ssTable.BloomFilter;
         var meta = ssTable.Footer;
         
-        var searchResult = uiState.LastSearch?.Probes.SingleOrDefault(s => s.FileName == ssTable.FileName);
+        var search = uiState.LastSearch;
+        var searchResult = search?.Probes.SingleOrDefault(s => s.FileName == ssTable.FileName);
+
+        // The color of the answer on the table that has it. Other tables stay quiet.
+        var answerColor = searchResult is not null && searchResult == search!.FoundIn
+            ? SearchResultView.ColorOf(search, Palette.Text)
+            : Palette.QuietText;
         
         List<(int arrowY, int key)> arrowSources = [];
 
@@ -137,16 +153,24 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
         {
             const int headerHeight = RowHeight + SectionPadding;
 
-            var color = new Color(30, 41, 59, 255);
+            var color = Palette.Node;
+            var textColor = Palette.Text;
 
             if (_compactionVisualizerData is not null && _compactionVisualizerData.CompactedTables.Contains(ssTable))
             {
                 color = _compactionVisualizerData.SsTableColor(ssTable);
+                textColor = Palette.DarkText;
             }
             
             DrawRectangleRounded(new Rectangle(x, y, CardWidth, headerHeight), 0.3f, 8, color);
-            DrawTextEx(font, $"#{number}  Records: {meta.TotalRecordCount}  Sparse Index: {meta.BlockCount}",
-                new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2, Color.White);
+            DrawTextEx(font, $"#{number}, {meta.TotalRecordCount} keys", new Vector2(x + SectionPadding, y + 8), FontSize, 1, textColor);
+
+            if (searchResult is not null)
+            {
+                var status = SearchResultView.TableText(search!, searchResult);
+                var width = MeasureTextEx(font, status, FontSize, 1).X;
+                DrawTextEx(font, status, new Vector2(x + CardWidth - SectionPadding - width, y + 8), FontSize, 1, answerColor);
+            }
 
             return headerHeight;
         }
@@ -162,14 +186,26 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
             
             Color bloomColor = foundInBloomFilter switch
             {
-                true => Color.Green,
-                false => Color.Red,
-                null => Color.DarkGray
+                true => Palette.CheckedBit,
+                false => Palette.Warning,
+                null => Palette.Line
             };
             
-            DrawCardSegment(x, y, CardWidth, bloomHeight, new Color(15, 23, 42, 255), bloomColor);
-            DrawTextEx(font, $"Bloom Filter - Bits:{bloom.Size} - Found({searchResult?.FoundInBloomFilter.ToString() ?? "N/A"})", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2,
-                Color.Gray);
+            DrawCardSegment(x, y, CardWidth, bloomHeight, Palette.Card, bloomColor);
+
+            var bloomText = foundInBloomFilter switch
+            {
+                true => "Bloom filter: every checked bit is on",
+                false => "Bloom filter: a checked bit is off",
+                null => $"Bloom filter: {bloom.Size} bits"
+            };
+
+            DrawTextEx(font, bloomText, new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 1, Palette.QuietText);
+
+            // The bits that the search looked at
+            HashSet<int> checkedBits = searchResult is not null && bloom.Size > 0
+                ? BloomFilterHashing.GetPositions(search!.Key, bloom.HashCount, bloom.Size).ToHashSet()
+                : [];
 
             int gridWidth = bitCols * (BitCellSize + 2) - 2;
             int bitStartX = x + (CardWidth - gridWidth) / 2;
@@ -181,9 +217,15 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
                 int row = b / bitCols;
                 int bx = bitStartX + col * (BitCellSize + 2);
                 int by = bitStartY + row * (BitCellSize + 2);
-                DrawRectangle(bx, by, BitCellSize, BitCellSize,
-                    bloom.Bits[b] ? new Color(99, 102, 241, 255) : new Color(30, 41, 59, 255));
-                DrawRectangleLines(bx, by, BitCellSize, BitCellSize, Color.DarkGray);
+                var isChecked = checkedBits.Contains(b);
+                var onColor = isChecked ? Palette.CheckedBit : Palette.Bit;
+
+                DrawRectangle(bx, by, BitCellSize, BitCellSize, bloom.Bits[b] ? onColor : Palette.Node);
+
+                if (isChecked && !bloom.Bits[b])
+                {
+                    DrawRectangleLinesEx(new Rectangle(bx, by, BitCellSize, BitCellSize), 2, Palette.Warning);
+                }
             }
 
             return bloomHeight;
@@ -195,13 +237,13 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
 
             Color sparseIndexBorderColor = searchResult?.FoundInSparseIndex switch
             {
-                true => Color.Green,
-                _ => Color.DarkGray
+                true => Palette.CheckedBit,
+                _ => Palette.Line
             };
             
-            DrawCardSegment(x, y, CardWidth, sparseHeight, new Color(15, 23, 42, 255), sparseIndexBorderColor);
-            DrawTextEx(font, "Sparse Index", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2,
-                Color.Gray);
+            DrawCardSegment(x, y, CardWidth, sparseHeight, Palette.Card, sparseIndexBorderColor);
+            DrawTextEx(font, "Sparse index", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 1,
+                Palette.QuietText);
 
             int sparseRowStartY = y + SectionPadding + RowHeight;
 
@@ -211,16 +253,16 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
                 
                 Color sparseIndexColor = usedSparseIndexEntry switch
                 {
-                    true => Color.Green,
-                    _ => new Color(50, 60, 80, 255)
+                    true => Palette.CheckedBit,
+                    _ => Palette.Line
                 };
                 
                 var entry = sparseIndex.KeyOffsetPairs[s];
                 int ry = sparseRowStartY + s * (RowHeight + 1);
                 DrawRectangleLines(x + SectionPadding, ry, CardWidth - SectionPadding * 2, RowHeight,
                     sparseIndexColor);
-                DrawTextEx(font, $"Key: {entry.Key}  ->  offset: {entry.Offset}",
-                    new Vector2(x + SectionPadding + 4, ry + 3), FontSize, 2, Color.White);
+                DrawTextEx(font, $"Key {entry.Key} at offset {entry.Offset}",
+                    new Vector2(x + SectionPadding + 4, ry + 3), FontSize, 1, Palette.Text);
                 arrowSources.Add((ry + RowHeight / 2, entry.Key));
             }
 
@@ -231,9 +273,9 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
         {
             dataHeight = dataBlock.Count * (RowHeight + 1) + RowHeight + SectionPadding * 2;
             
-            DrawCardSegment(x, y, CardWidth, dataHeight, new Color(15, 23, 42, 255), Color.DarkGray);
-            DrawTextEx(font, "Data Block", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 2,
-                Color.Gray);
+            DrawCardSegment(x, y, CardWidth, dataHeight, Palette.Card, Palette.Line);
+            DrawTextEx(font, "Data block", new Vector2(x + SectionPadding, y + SectionPadding), FontSize, 1,
+                Palette.QuietText);
 
             int dataRowStartY = y + SectionPadding + RowHeight;
 
@@ -241,24 +283,22 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
             {
                 var kvp = dataBlock[d];
                 int ry = dataRowStartY + d * (RowHeight + 1);
-
-                if (kvp.IsTombStoned)
-                    DrawRectangle(x + SectionPadding, ry, CardWidth - SectionPadding * 2, RowHeight,
-                        new Color(220, 38, 38, 60));
+                var textColor = kvp.IsTombStoned ? Palette.Deleted : Palette.Text;
 
                 if (_compactionVisualizerData is not null && _compactionVisualizerData.CompactionResultFileName == ssTable.FileName)
                 {
                     DrawRectangle(x + SectionPadding, ry, CardWidth - SectionPadding * 2, RowHeight,
                         _compactionVisualizerData.KeyColor(kvp.Key));
+                    textColor = Palette.DarkText;
                 }
                 
-                Color keyColor = searchResult?.KeyValuePair?.Key == kvp.Key ? Color.Green : new Color(50, 60, 80, 255);
+                Color keyColor = searchResult?.KeyValuePair?.Key == kvp.Key ? answerColor : Palette.Line;
                 
                 DrawRectangleLines(x + SectionPadding, ry, CardWidth - SectionPadding * 2, RowHeight,
                     keyColor);
-                DrawTextEx(font, $"{kvp.Key}", new Vector2(x + SectionPadding + 4, ry + 3), FontSize, 2, Color.White);
+                DrawTextEx(font, $"{kvp.Key}", new Vector2(x + SectionPadding + 4, ry + 3), FontSize, 1, textColor);
                 
-                DrawTextEx(font, kvp.Value, new Vector2(x + SectionPadding + 80, ry + 3), FontSize, 2, Color.White);
+                DrawTextEx(font, kvp.IsTombStoned ? "deleted" : kvp.Value, new Vector2(x + SectionPadding + 80, ry + 3), FontSize, 1, textColor);
             }
 
             return dataRowStartY;
@@ -266,6 +306,9 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
 
         void DrawSparseIndexConnections(int dataStartY)
         {
+            // The lines share the gap between two cards, so they never reach the next one
+            var lineStep = Math.Min(16f, (CardGap + SectionPadding - 6f) / Math.Max(arrowSources.Count, 1));
+
             for (var i = 0; i < arrowSources.Count; i++)
             {
                 var (arrowY, key) = arrowSources[i];
@@ -276,24 +319,24 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
 
                 var sparseIndexUsed = searchResult?.SparseIndexKey == key;
                 
-                var lineColor = sparseIndexUsed ? Color.Green : Color.White;
+                var lineColor = sparseIndexUsed ? Palette.CheckedBit : Palette.Border;
 
                 DrawLineEx(
                     new Vector2(arrowX, arrowY),
-                    new Vector2(arrowX + (i + 1) * 16, arrowY),
+                    new Vector2(arrowX + (i + 1) * lineStep, arrowY),
                     1.5f,
                     lineColor
                 );
 
                 DrawLineEx(
-                    new Vector2(arrowX + (i + 1) * 16, arrowY),
-                    new Vector2(arrowX + ((i + 1) * 16), targetY),
+                    new Vector2(arrowX + (i + 1) * lineStep, arrowY),
+                    new Vector2(arrowX + (i + 1) * lineStep, targetY),
                     1.5f,
                     lineColor
                 );
 
                 DrawLineEx(
-                    new Vector2(arrowX + ((i + 1) * 16), targetY),
+                    new Vector2(arrowX + (i + 1) * lineStep, targetY),
                     new Vector2(arrowX, targetY),
                     1.5f,
                     lineColor
@@ -311,7 +354,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
                         lineYEnd = targetY + numRowsToInclude * (RowHeight + 1);
                     }
                     
-                    DrawLineEx(startPos: new Vector2(lineX, lineYStart), endPos: new Vector2(lineX, lineYEnd), SectionPadding, Color.Green);
+                    DrawLineEx(startPos: new Vector2(lineX, lineYStart), endPos: new Vector2(lineX, lineYEnd), SectionPadding / 2f, Palette.CheckedBit);
                 }
             }
         }
@@ -339,10 +382,9 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
 
     private void DrawCompactButton()
     {
-        var mouseCursor = Button.DrawActionButton(
-            uiState.ScreenWidth - 100 - 10,
+        Button.DrawActionButton(
+            uiState,
             "Compact",
-            0,
             engine.PendingCompaction is not null,
             font,
             () =>
@@ -352,16 +394,13 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
                 uiState.LastSearch = null;
             }
         );
-        
-        uiState.SetCursor(mouseCursor);
     }
 
     private void DrawFileCleanupButton()
     {
-        var mouseCursor = Button.DrawActionButton(
-            uiState.ScreenWidth - 100 - 10,
+        Button.DrawActionButton(
+            uiState,
             "Cleanup",
-            0,
             true,
             font,
             () =>
@@ -369,12 +408,14 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
                 _compactionVisualizerData = null;
             }
         );
-        
-        uiState.SetCursor(mouseCursor);
     }
     
     private void DrawDataPath()
     {
-        DrawTextEx(font, dataPath, new Vector2(10, uiState.ScreenHeight - FontSize - 10), FontSize, 2, Color.White);
+        var y = uiState.ScreenHeight - FooterHeight;
+
+        DrawRectangle(0, y, uiState.ScreenWidth, FooterHeight, Palette.Bar);
+        DrawLine(0, y, uiState.ScreenWidth, y, Palette.Line);
+        DrawTextEx(font, $"Data folder: {dataPath}", new Vector2(StartX, y + 8), FontSize, 1, Palette.QuietText);
     }
 }

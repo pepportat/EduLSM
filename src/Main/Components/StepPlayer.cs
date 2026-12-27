@@ -20,10 +20,6 @@ public class StepPlayer(UIState uiState, StepRecorder recorder, Font font)
 
     private static readonly (string Label, float SecondsPerStep)[] Speeds = [("1x", 0.8f), ("2x", 0.4f), ("0.5x", 1.6f)];
 
-    private static readonly Color BarColor = new(15, 23, 42, 255);
-    private static readonly Color ButtonColor = new(30, 41, 59, 255);
-    private static readonly Color BorderColor = new(100, 116, 139, 255);
-
     private bool _playing;
     private int _speed;
     private float _secondsOnStep;
@@ -75,8 +71,8 @@ public class StepPlayer(UIState uiState, StepRecorder recorder, Font font)
     {
         var top = uiState.ScreenHeight - Height;
 
-        DrawRectangle(0, top, width, Height, BarColor);
-        DrawLine(0, top, width, top, BorderColor);
+        DrawRectangle(0, top, width, Height, Palette.Bar);
+        DrawLine(0, top, width, top, Palette.Line);
         DrawProgress(width, top + 14);
 
         var y = top + Height - ButtonHeight - Padding;
@@ -120,35 +116,17 @@ public class StepPlayer(UIState uiState, StepRecorder recorder, Font font)
         var text = count == 0 ? "No steps" : $"{Index + 1} of {count}";
         var lineWidth = width - 2 * Padding - 80;
 
-        DrawRectangle(Padding, y + 5, lineWidth, 4, ButtonColor);
+        DrawRectangle(Padding, y + 5, lineWidth, 4, Palette.Node);
 
         if (count > 0)
         {
-            DrawRectangle(Padding, y + 5, lineWidth * (Index + 1) / count, 4, Color.White);
+            DrawRectangle(Padding, y + 5, lineWidth * (Index + 1) / count, 4, Palette.Text);
         }
 
         var textWidth = MeasureTextEx(font, text, 16, 1).X;
-        DrawTextEx(font, text, new Vector2(width - Padding - textWidth, y), 16, 1, Color.LightGray);
+        DrawTextEx(font, text, new Vector2(width - Padding - textWidth, y), 16, 1, Palette.QuietText);
     }
 
-    private void DrawButton(int x, int y, int width, string label, bool enabled, Action onClick)
-    {
-        var rect = new Rectangle(x, y, width, ButtonHeight);
-        var hovered = CheckCollisionPointRec(GetMousePosition(), rect);
-        var size = MeasureTextEx(font, label, FontSize, 1);
-
-        DrawRectangleRec(rect, ButtonColor);
-        DrawRectangleLinesEx(rect, 1, hovered && enabled ? Color.White : BorderColor);
-        DrawTextEx(font, label, new Vector2(x + (width - size.X) / 2, y + (ButtonHeight - size.Y) / 2), FontSize, 1,
-            enabled ? Color.White : Color.Gray);
-
-        if (!hovered) return;
-
-        uiState.SetCursor(enabled ? MouseCursor.PointingHand : MouseCursor.NotAllowed);
-
-        if (enabled && IsMouseButtonPressed(MouseButton.Left))
-        {
-            onClick();
-        }
-    }
+    private void DrawButton(int x, int y, int width, string label, bool enabled, Action onClick) =>
+        Button.Draw(uiState, new Rectangle(x, y, width, ButtonHeight), label, FontSize, enabled, font, onClick);
 }
