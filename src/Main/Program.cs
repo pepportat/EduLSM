@@ -22,11 +22,11 @@ class Program
         InitWindow(uiState.ScreenWidth, uiState.ScreenHeight, "Edu LSM");
         var font = LoadFont(Path.Combine(AppContext.BaseDirectory, "resources", "Roboto-Medium.ttf"));
         SetTextureFilter(font.Texture, TextureFilter.Bilinear);
-        var app = new LsmApp(uiState, programOptions, font);
+        using var app = OpenApp(uiState, programOptions, font);
         
         SetTargetFPS(60);
         
-        while (!WindowShouldClose())
+        while (app is not null && !WindowShouldClose())
         {
             uiState.UpdateScreenHeightAndWidth();
             uiState.SwitchTab();
@@ -44,5 +44,21 @@ class Program
         
         UnloadFont(font);
         CloseWindow();
+    }
+
+    /// <summary>
+    /// Returns null when the data folder cannot be opened, for example because another copy of the app is using it
+    /// </summary>
+    private static LsmApp? OpenApp(UIState uiState, ProgramOptions options, Font font)
+    {
+        try
+        {
+            return new LsmApp(uiState, options, font);
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException)
+        {
+            Console.WriteLine($"Could not open the data folder. {e.Message}");
+            return null;
+        }
     }
 }

@@ -13,9 +13,10 @@ namespace Main;
 /// <summary>
 /// Creates the engine and the screens, and connects them
 /// </summary>
-public class LsmApp
+public sealed class LsmApp : IDisposable
 {
     private readonly UIState _uiState;
+    private readonly LsmEngine _engine;
     private readonly MemTableScreen _memTableScreen;
     private readonly SsTableScreen _ssTableScreen;
 
@@ -23,11 +24,15 @@ public class LsmApp
     {
         var dataPath = Path.Combine(options.DataPath, FileConstants.DataDirectoryName);
         var recorder = new StepRecorder();
-        var engine = new LsmEngine(dataPath, options.MaxMemTableCount, CreateMemTable(options.MemTable, recorder), new TieredStrategy());
 
         _uiState = uiState;
-        _memTableScreen = new MemTableScreen(uiState, engine, recorder, font);
-        _ssTableScreen = new SsTableScreen(uiState, engine, dataPath, font);
+        _engine = new LsmEngine(dataPath, options.MaxMemTableCount, CreateMemTable(options.MemTable, recorder), new TieredStrategy());
+
+        // Opening the engine repeats every write in its log. Show the result, not each step again.
+        recorder.KeepResultOnly($"Recovered keys from the log: {_engine.MemTableCount}");
+
+        _memTableScreen = new MemTableScreen(uiState, _engine, recorder, font);
+        _ssTableScreen = new SsTableScreen(uiState, _engine, dataPath, font);
     }
 
     private static IMemTable CreateMemTable(MemTableKind kind, StepRecorder recorder) => kind switch
@@ -36,6 +41,8 @@ public class LsmApp
         MemTableKind.SkipList => new SkipList(recorder),
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
+
+    public void Dispose() => _engine.Dispose();
 
     public void Draw()
     {
