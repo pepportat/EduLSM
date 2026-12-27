@@ -25,6 +25,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
     private const int RowHeight = 22;
     private const int SectionPadding = 10;
     private const int BitCellSize = 10;
+    private const double CleanupDelay = 0.5; // seconds
     
     private Camera2D _ssTableCamera = new()
     {
@@ -34,6 +35,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
 
     // Set after Compact and cleared by Cleanup. Its inputs stay on screen in between.
     private CompactionVisualizerData? _compactionVisualizerData;
+    private double _compactedAt;
 
     private IEnumerable<IGrouping<int, SsTable>> ShownTiers =>
         engine.Tables
@@ -391,6 +393,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
             {
                 var result = engine.Compact(engine.PendingCompaction!);
                 _compactionVisualizerData = new CompactionVisualizerData(result);
+                _compactedAt = GetTime();
                 uiState.LastSearch = null;
             }
         );
@@ -398,10 +401,11 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
 
     private void DrawFileCleanupButton()
     {
+        // Cleanup takes the place of Compact, so the second click of a double-click must not press it
         Button.DrawActionButton(
             uiState,
             "Cleanup",
-            true,
+            GetTime() - _compactedAt > CleanupDelay,
             font,
             () =>
             {
