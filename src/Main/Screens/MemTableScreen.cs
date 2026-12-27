@@ -142,6 +142,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         engine.Put(int.Parse(uiState.Input), value[..Math.Min(value.Length, 16)]);
         uiState.LastSearch = null;
         _player.Restart();
+        _leftPanelCamera.Offset.Y = 0;
         uiState.Input = "";
     }
 
@@ -157,6 +158,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         engine.Delete(int.Parse(uiState.Input));
         uiState.LastSearch = null;
         _player.Restart();
+        _leftPanelCamera.Offset.Y = 0;
         uiState.Input = "";
     }
 
@@ -173,6 +175,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             $"The memtable is full. {fix}",
             "Your key is kept."
         ];
+        _leftPanelCamera.Offset.Y = 0;
     }
 
     private void Search()
@@ -181,6 +184,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         Steps.Clear();
         uiState.LastSearch = engine.Get(int.Parse(uiState.Input));
         _player.Restart();
+        _leftPanelCamera.Offset.Y = 0;
         uiState.Input = "";
     }
 
