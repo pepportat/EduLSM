@@ -35,6 +35,9 @@ public sealed class LsmEngine : IDisposable
     public int MemTableCount => _memTable.Count;
     public bool MemTableFull => _memTable.Count >= MemTableLimit;
 
+    /// <summary>The writes that are in the memtable but not in an SSTable yet, oldest first</summary>
+    public IReadOnlyList<Kvp> LogRecords => _log.Records;
+
     /// <summary>Live SSTables in search order, newest data first</summary>
     public IReadOnlyList<SsTable> Tables { get; private set; } = [];
 

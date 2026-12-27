@@ -18,6 +18,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 {
     private Camera2D _memTableCamera = new()
     {
+        Offset = new Vector2(0, 30), // room for the log row
         Zoom = 1.0f
     };
 
@@ -30,6 +31,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     private readonly Faker _faker = new();
     private readonly TreeView _treeView = new(font);
     private readonly SkipListView _skipListView = new(font);
+    private readonly LogView _logView = new(font);
     
     public void Draw()
     {
@@ -67,6 +69,8 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         BeginMode2D(_leftPanelCamera);
             DrawLeftPanel(UIState.LeftPanelWidth, 20, 4);
         EndMode2D();
+
+        _logView.Draw(engine.LogRecords, UIState.LeftPanelWidth + 10, uiState.ScreenWidth - UIState.LeftPanelWidth - 130);
 
         DrawFlushButton();
 
