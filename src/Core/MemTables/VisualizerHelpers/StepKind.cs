@@ -1,4 +1,4 @@
-namespace Core.MemTables.RedBlackTree.VisualizerHelpers;
+namespace Core.MemTables.VisualizerHelpers;
 
 public enum StepKind
 {
@@ -20,4 +20,6 @@ public enum StepKind
     FixupCase,
     Recolor,
     Rotation,
+    
+    ChooseHeight,
 }

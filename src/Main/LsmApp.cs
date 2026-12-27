@@ -1,7 +1,9 @@
 using Core.Common;
 using Core.Compaction;
 using Core.Engine;
+using Core.MemTables;
 using Core.MemTables.RedBlackTree;
+using Core.MemTables.SkipList;
 using Main.Helpers;
 using Main.Screens;
 using Raylib_cs;
@@ -21,12 +23,19 @@ public class LsmApp
     {
         var dataPath = Path.Combine(options.DataPath, FileConstants.DataDirectoryName);
         var recorder = new StepRecorder();
-        var engine = new LsmEngine(dataPath, options.MaxMemTableCount, new RedBlackTree(recorder), new TieredStrategy());
+        var engine = new LsmEngine(dataPath, options.MaxMemTableCount, CreateMemTable(options.MemTable, recorder), new TieredStrategy());
 
         _uiState = uiState;
         _memTableScreen = new MemTableScreen(uiState, engine, recorder, font);
         _ssTableScreen = new SsTableScreen(uiState, engine, dataPath, font);
     }
+
+    private static IMemTable CreateMemTable(MemTableKind kind, StepRecorder recorder) => kind switch
+    {
+        MemTableKind.RedBlackTree => new RedBlackTree(recorder),
+        MemTableKind.SkipList => new SkipList(recorder),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
 
     public void Draw()
     {

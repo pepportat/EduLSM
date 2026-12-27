@@ -1,11 +1,11 @@
-using Core.MemTables.RedBlackTree.VisualizerHelpers;
+using Core.MemTables.VisualizerHelpers;
 
 namespace Main.Helpers;
 
 /// <summary>
-/// Collects the tree's steps so the screen can replay them
+/// Collects the memtable's steps so the screen can replay them
 /// </summary>
-public class StepRecorder : ITreeTrace
+public class StepRecorder : IMemTableTrace
 {
     public List<MemTableStep> Steps { get; } = [];
 

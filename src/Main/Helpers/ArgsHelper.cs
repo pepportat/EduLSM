@@ -6,6 +6,7 @@ public class ProgramOptions
 {
     public int MaxMemTableCount { get; set; }
     public required string DataPath { get; set; }
+    public MemTableKind MemTable { get; set; }
 }
 
 public static class ArgsHelper
@@ -38,10 +39,17 @@ public static class ArgsHelper
             DefaultValueFactory = _ => defaultDataPath
         };
 
+        Option<MemTableKind> memTable = new("--memtable")
+        {
+            Description = "Data structure of the memtable.",
+            DefaultValueFactory = _ => MemTableKind.RedBlackTree
+        };
+
         RootCommand rootCommand = new("LSM Engine")
         {
             maxMemTableCount,
-            dataPath
+            dataPath,
+            memTable
         };
 
         var result = rootCommand.Parse(args);
@@ -67,7 +75,8 @@ public static class ArgsHelper
         return new ProgramOptions
         {
             MaxMemTableCount = result.GetValue(maxMemTableCount),
-            DataPath = result.GetValue(dataPath)!
+            DataPath = result.GetValue(dataPath)!,
+            MemTable = result.GetValue(memTable)
         };
     }
 }

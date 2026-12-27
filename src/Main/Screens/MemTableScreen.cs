@@ -1,13 +1,13 @@
 using System.Numerics;
 using Bogus;
 using Core.Engine;
-using Core.MemTables.RedBlackTree;
 using Core.MemTables.RedBlackTree.VisualizerHelpers;
+using Core.MemTables.SkipList.VisualizerHelpers;
+using Core.MemTables.VisualizerHelpers;
 using Main.Components;
 using Main.Helpers;
 using Raylib_cs;
 using static Main.Helpers.CustomGridHelper;
-using static Main.Helpers.StepColorHelper;
 using static Main.Helpers.CameraHelpers;
 using static Raylib_cs.Raylib;
 using static Raylib_cs.Raymath;
@@ -16,7 +16,7 @@ namespace Main.Screens;
 
 public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder recorder, Font font)
 {
-    private Camera2D _treeCamera = new()
+    private Camera2D _memTableCamera = new()
     {
         Zoom = 1.0f
     };
@@ -28,12 +28,14 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     
     private List<MemTableStep> Steps => recorder.Steps;
     private readonly Faker _faker = new();
+    private readonly TreeView _treeView = new(font);
+    private readonly SkipListView _skipListView = new(font);
     
     public void Draw()
     {
         if (IsMouseButtonDown(MouseButton.Left) && !CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, uiState.ScreenHeight)))
         {
-           HandleCameraPan(ref _treeCamera);
+           HandleCameraPan(ref _memTableCamera);
         }
 
         float wheel = GetMouseWheelMove();
@@ -46,20 +48,20 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             }
             else
             {
-                HandleCameraZoom(ref _treeCamera, wheel);
+                HandleCameraZoom(ref _memTableCamera, wheel);
             }
         }
 
         HandleMemTableInput();
 
-        BeginMode2D(_treeCamera);
+        BeginMode2D(_memTableCamera);
             Rlgl.PushMatrix();
                 Rlgl.Translatef(1000, 2600, 0);
                 Rlgl.Rotatef(90, 1, 0, 0);
                 DrawGridCustom(200, 50, Color.DarkGray);
             Rlgl.PopMatrix();
 
-            DrawTreeArea();
+            DrawSnapshot();
         EndMode2D();
 
         BeginMode2D(_leftPanelCamera);
@@ -186,84 +188,24 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             }
 
         EndScissorMode();
-        
-        
-        if (TryGetCurrentStep(out var currentStep))
-        {
-            if (currentStep is { Key: not null })
-            {
-                var layout = TreeLayout.Place(currentStep.Tree).OffsetLayout(UIState.LeftPanelWidth, uiState.ScreenMiddleX);
-                
-                if (layout.TryGetValue(currentStep.Key.Value, out var nodeCord))
-                {
-                    BeginMode2D(_treeCamera);
-                        DrawRing(new Vector2((int)nodeCord.Position.X, (int)nodeCord.Position.Y), 28, 34, 0, 360, 24,
-                            GetStepNodeColor(currentStep.Kind));
-                    EndMode2D();
-                }
-            }
-        }
     }
 
-    private void DrawTreeArea()
+    private void DrawSnapshot()
     {
-        if (TryGetCurrentStep(out var currentStep))
+        if (!TryGetCurrentStep(out var currentStep))
         {
-            var layout = TreeLayout.Place(currentStep.Tree);
-            
-            DrawTreeInternal(layout.OffsetLayout(UIState.LeftPanelWidth, uiState.ScreenMiddleX));
-        }
-    }
-
-    private void DrawTreeInternal(Dictionary<int, NodeSnapshot> layout)
-    {
-        foreach (var kv in layout.Where(node => node.Value.ParentKey is not null))
-        {
-            DrawEdges(kv.Value, layout);
+            return;
         }
 
-        foreach (var kv in layout)
+        switch (currentStep.Snapshot)
         {
-            DrawNode(kv.Value, fontSize: 20);
+            case TreeSnapshot tree:
+                _treeView.Draw(tree, currentStep, uiState.ScreenMiddleX, _memTableCamera);
+                break;
+            case SkipListSnapshot skipList:
+                _skipListView.Draw(skipList, currentStep, _memTableCamera);
+                break;
         }
-
-        foreach (var kv in layout)
-        {
-            AddOnHoverForNodes(kv.Value, fontSize: 20);
-        }
-    }
-
-    private void DrawNode(NodeSnapshot node, int radius = 20, int fontSize = 10)
-    {
-        var nodeColor = node.Color == NodeColor.Black ? new Color(30, 41, 59, 255) : new Color(220, 38, 38, 255);
-
-        int circleX = (int)node.Position.X;
-        int circleY = (int)node.Position.Y;
-
-        DrawCircle(circleX, circleY, radius, nodeColor);
-
-        var textWidth = MeasureTextEx(font, $"{node.Key}", fontSize, 2).X;
-
-        DrawTextEx(font, $"{node.Key}", new(circleX - textWidth / 2f, circleY - fontSize / 2f), fontSize, 2,
-            Color.White);
-
-        if (node.IsTombstone)
-        {
-            DrawTextEx(font, "t", new(circleX + 8, circleY - 20), 15, 2, Color.White);
-        }
-    }
-
-    private void DrawEdges(NodeSnapshot node, Dictionary<int, NodeSnapshot> layout)
-    {
-        var start = node.Position;
-        var end = layout[node.ParentKey!.Value].Position;
-
-        DrawLineEx(
-            start,
-            end,
-            1.5f,
-            Color.White
-        );
     }
 
     private void DrawFlushButton()
@@ -282,19 +224,5 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         );
         
         uiState.SetCursor(mouseCursor);
-    }
-    
-    private void AddOnHoverForNodes(NodeSnapshot node, int radius = 20, int fontSize = 10)
-    {
-        int circleX = (int)node.Position.X;
-        int circleY = (int)node.Position.Y;
-
-        var mousePos = GetMousePosition();
-        var mouseWorldPos = GetScreenToWorld2D(mousePos, _treeCamera); // Convert mouse to world coords                                                                                                                                       
-        if (CheckCollisionPointRec(mouseWorldPos, new Rectangle(circleX - radius, circleY - radius, radius * 2, radius * 2)))
-        {
-            DrawCircleLines(circleX, circleY, radius, Color.White);
-            DrawTextEx(font, $"{node.Value}", new(circleX + 15, circleY - 30), fontSize, 2, Color.White);
-        }
     }
 }

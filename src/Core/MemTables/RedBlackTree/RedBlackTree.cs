@@ -1,18 +1,19 @@
 using Core.Common;
 using Core.MemTables.RedBlackTree.VisualizerHelpers;
+using Core.MemTables.VisualizerHelpers;
 
 namespace Core.MemTables.RedBlackTree;
 
 public class RedBlackTree : IMemTable
 {
-    private readonly ITreeTrace? _trace;
+    private readonly IMemTableTrace? _trace;
     private readonly RedBlackNode _nil;
     private RedBlackNode _root;
 
     public int Count { get; private set; }
 
     /// <param name="trace">Told about every step, or null when nobody is watching</param>
-    public RedBlackTree(ITreeTrace? trace = null)
+    public RedBlackTree(IMemTableTrace? trace = null)
     {
         _trace = trace;
         _nil = RedBlackNode.CreateNil();
@@ -96,11 +97,11 @@ public class RedBlackTree : IMemTable
     /// <summary>
     /// Copies the tree's shape, in key order
     /// </summary>
-    private List<TreeNode> Snapshot()
+    private TreeSnapshot Snapshot()
     {
         var nodes = new List<TreeNode>(Count);
         Visit(_root, 0);
-        return nodes;
+        return new TreeSnapshot(nodes);
 
         void Visit(RedBlackNode node, int depth)
         {

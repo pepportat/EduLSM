@@ -1,21 +1,15 @@
 using Core.MemTables.RedBlackTree;
 using Core.MemTables.RedBlackTree.VisualizerHelpers;
+using Core.MemTables.VisualizerHelpers;
 
 namespace Core.Tests;
 
 public class RedBlackTreeTests
 {
-    private class Recorder : ITreeTrace
-    {
-        public List<MemTableStep> Steps { get; } = [];
-
-        public void OnStep(MemTableStep step) => Steps.Add(step);
-    }
-
     [Fact]
     public void Reports_the_steps_of_an_insert_in_order()
     {
-        var recorder = new Recorder();
+        var recorder = new StepList();
         var tree = new RedBlackTree(recorder);
         tree.Add(1, "a");
         tree.Add(2, "b");
@@ -37,14 +31,14 @@ public class RedBlackTreeTests
     [Fact]
     public void A_step_keeps_the_tree_as_it_was()
     {
-        var recorder = new Recorder();
+        var recorder = new StepList();
         var tree = new RedBlackTree(recorder);
         tree.Add(1, "a");
         tree.Add(2, "b");
-        var before = recorder.Steps.Last().Tree;
+        var before = ((TreeSnapshot)recorder.Steps.Last().Snapshot).Nodes;
 
         tree.Add(3, "c");
-        var after = recorder.Steps.Last().Tree;
+        var after = ((TreeSnapshot)recorder.Steps.Last().Snapshot).Nodes;
 
         Assert.Equal(
             [
@@ -64,7 +58,7 @@ public class RedBlackTreeTests
     [Fact]
     public void Works_the_same_with_nobody_watching()
     {
-        var watched = new RedBlackTree(new Recorder());
+        var watched = new RedBlackTree(new StepList());
         var unwatched = new RedBlackTree();
         var random = new Random(1);
 
