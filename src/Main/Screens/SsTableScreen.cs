@@ -1,4 +1,5 @@
 using System.Numerics;
+using Core.Compaction;
 using Core.Engine;
 using Core.SSTables.Structure;
 using Main.Components;
@@ -24,6 +25,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
     
     private Camera2D _ssTableCamera = new()
     {
+        Offset = new Vector2(0, ActionBar.Height), // room for the bar
         Zoom = 1.0f
     };
 
@@ -66,8 +68,17 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
 
         EndMode2D();
         
-        DrawCompactButton();
-        DrawFileCleanupButton();
+        ActionBar.Draw(0, uiState.ScreenWidth, CompactText(), font);
+
+        if (_compactionVisualizerData is null)
+        {
+            DrawCompactButton();
+        }
+        else
+        {
+            DrawFileCleanupButton();
+        }
+
         DrawDataPath();
     }
 
@@ -306,13 +317,33 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
         }
     }
 
+    private string CompactText()
+    {
+        if (_compactionVisualizerData is { } merge)
+        {
+            var result = merge.CompactionResultFileName is null
+                ? "Every key was deleted, so there is no new table."
+                : $"Merged {merge.CompactedTables.Count} tables into tier {merge.CompactedTables[0].Tier + 1}.";
+
+            return $"{result} Cleanup clears the old ones from view.";
+        }
+
+        if (engine.PendingCompaction is { } plan)
+        {
+            return $"Tier {plan.Inputs[0].Tier} is full. Compact merges its {plan.Inputs.Count} tables into tier {plan.OutputTier}.";
+        }
+
+        var count = engine.Tables.Count(t => t.Tier == 1);
+        return $"Tier 1 has {count} of {TieredStrategy.TablesPerMerge} tables. Compact opens at {TieredStrategy.TablesPerMerge}.";
+    }
+
     private void DrawCompactButton()
     {
         var mouseCursor = Button.DrawActionButton(
             uiState.ScreenWidth - 100 - 10,
             "Compact",
             0,
-            engine.PendingCompaction is not null && _compactionVisualizerData is null,
+            engine.PendingCompaction is not null,
             font,
             () =>
             {
@@ -329,8 +360,8 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
         var mouseCursor = Button.DrawActionButton(
             uiState.ScreenWidth - 100 - 10,
             "Cleanup",
-            1,
-            _compactionVisualizerData is not null,
+            0,
+            true,
             font,
             () =>
             {

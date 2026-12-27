@@ -18,7 +18,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 {
     private Camera2D _memTableCamera = new()
     {
-        Offset = new Vector2(0, 30), // room for the log row
+        Offset = new Vector2(0, ActionBar.Height + 30), // room for the bar and the log row
         Zoom = 1.0f
     };
 
@@ -32,6 +32,9 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     private readonly TreeView _treeView = new(font);
     private readonly SkipListView _skipListView = new(font);
     private readonly LogView _logView = new(font);
+
+    // Why the last insert or delete was refused, or empty
+    private string[] _refusal = [];
     
     public void Draw()
     {
@@ -70,13 +73,13 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             DrawLeftPanel(UIState.LeftPanelWidth, 20, 4);
         EndMode2D();
 
-        _logView.Draw(engine.LogRecords, UIState.LeftPanelWidth + 10, uiState.ScreenWidth - UIState.LeftPanelWidth - 130);
+        _logView.Draw(engine.LogRecords, UIState.LeftPanelWidth + 10, uiState.ScreenWidth - UIState.LeftPanelWidth - 20);
 
         DrawFlushButton();
 
         if (TryGetCurrentStep(out var currentStep))
         {
-            DrawTextEx(font, currentStep.Description, new Vector2(UIState.LeftPanelWidth + 10, 10), 20, 2, Color.White);
+            DrawTextEx(font, currentStep.Description, new Vector2(UIState.LeftPanelWidth + 10, ActionBar.Height + 10), 20, 2, Color.White);
         }
 
         DrawTextEx(font,
@@ -93,11 +96,13 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         if (c is >= '0' and <= '9' && (uiState.Input.Length < UIState.MaxInputChars))
         {
             uiState.Input += c;
+            _refusal = [];
         }
         
         if (IsKeyPressed(KeyboardKey.Backspace) && uiState.Input.Length > 0)
         {
             uiState.Input = uiState.Input[..^1];
+            _refusal = [];
         }
             
         if (IsKeyPressed(KeyboardKey.S) && uiState.Input.Length > 0)
@@ -111,7 +116,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         {
             if (engine.MemTableFull)
             {
-                uiState.Input = "";
+                Refuse("deleted");
                 return;
             }
             
@@ -141,7 +146,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         {
             if (engine.MemTableFull)
             {
-                uiState.Input = "";
+                Refuse("inserted");
                 return;
             }
 
@@ -154,8 +159,24 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         }
     }
 
+    /// <summary>
+    /// Says why nothing happened. The typed key stays, so it can be tried again after the flush.
+    /// </summary>
+    private void Refuse(string action)
+    {
+        var fix = engine.PendingCompaction is { } plan ? $"Compact tier {plan.Inputs[0].Tier}, then flush." : "Flush it first.";
+
+        _refusal =
+        [
+            $"{uiState.Input} was not {action}.",
+            $"The memtable is full. {fix}",
+            "Your key is kept."
+        ];
+    }
+
     private void Search()
     {
+        _refusal = [];
         Steps.Clear();
         uiState.SearchResults = engine.Get(int.Parse(uiState.Input)).Probes;
     }
@@ -181,11 +202,16 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             DrawTextEx(font, $"Count: {engine.MemTableCount} - Max Count: {engine.MemTableLimit}", new Vector2(10, 10), fontSize, 2, Color.White);
             DrawTextEx(font, $"Input: {uiState.Input}", new Vector2(10, 10 + separatorHeight + fontSize), fontSize, 2, Color.White);
 
+            for (var i = 0; i < _refusal.Length; i++)
+            {
+                DrawTextEx(font, _refusal[i], new Vector2(10, 10 + (i + 2) * (separatorHeight + fontSize)), 18, 1, Color.Gold);
+            }
+
             for (var i = 0; i < Steps.Count; i++)
             {
                 var step = Steps[i];
 
-                int y = 10 + (i + 2) * (separatorHeight + fontSize);
+                int y = 10 + (i + 2 + _refusal.Length) * (separatorHeight + fontSize);
 
                 DrawTextEx(font, step.Description, new Vector2(10, y), fontSize, 2,
                     uiState.CurrentStepIndex == i ? Color.White : Color.Gray);
@@ -212,8 +238,22 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         }
     }
 
+    private string FlushText()
+    {
+        if (!engine.MemTableFull)
+        {
+            return $"{engine.MemTableCount} of {engine.MemTableLimit} keys. Flush opens at {engine.MemTableLimit}.";
+        }
+
+        return engine.PendingCompaction is { } plan
+            ? $"Flush is blocked. Compact tier {plan.Inputs[0].Tier} first (press Tab)."
+            : "The memtable is full. Flush writes it to tier 1.";
+    }
+
     private void DrawFlushButton()
     {
+        ActionBar.Draw(UIState.LeftPanelWidth, uiState.ScreenWidth - UIState.LeftPanelWidth, FlushText(), font);
+
         var mouseCursor = Button.DrawActionButton(
             uiState.ScreenWidth - 100 - 10,
             "Flush",
@@ -224,6 +264,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             {
                 engine.Flush();
                 Steps.Clear();
+                _refusal = [];
             }
         );
         

@@ -7,7 +7,7 @@ namespace Core.Compaction;
 /// </summary>
 public sealed class TieredStrategy : ICompactionStrategy
 {
-    private const int TablesPerMerge = 3;
+    public const int TablesPerMerge = 3;
     private const int DeepestTier = 3;
 
     public CompactionPlan? Plan(IReadOnlyList<SsTable> tables)
