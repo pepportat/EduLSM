@@ -48,6 +48,9 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 
     // Why the last insert or delete was refused, or empty
     private string[] _refusal = [];
+
+    // The key in the box was refused. The next digit starts a new key.
+    private bool _keyRefused;
     
     public void Draw()
     {
@@ -107,7 +110,15 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         // Characters, not key codes, so the number pad works too. A frame can have more than one.
         for (var c = GetCharPressed(); c != 0; c = GetCharPressed())
         {
-            if (c is < '0' or > '9' || uiState.Input.Length >= UIState.MaxInputChars) continue;
+            if (c is < '0' or > '9') continue;
+
+            if (_keyRefused)
+            {
+                uiState.Input = "";
+                _keyRefused = false;
+            }
+
+            if (uiState.Input.Length >= UIState.MaxInputChars) continue;
             uiState.Input += (char)c;
             _refusal = [];
         }
@@ -116,6 +127,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         {
             uiState.Input = uiState.Input[..^1];
             _refusal = [];
+            _keyRefused = false;
         }
             
         if (uiState.Input.Length == 0) return;
@@ -172,6 +184,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             $"The memtable is full. {fix}",
             "Your key is kept."
         ];
+        _keyRefused = true;
         _leftPanelCamera.Offset.Y = 0;
     }
 
