@@ -100,7 +100,7 @@ public static class BloomFilterHashing
     public static IEnumerable<int> GetPositions(int key, int hashCount, int size)
     {
         byte[] bytes = BitConverter.GetBytes(key);
-        uint h1 = MurmurHash3(bytes, 0);
+        uint h1 = MurmurHash3(bytes, 1); // seed 0 would hash key 0 to 0, and put all its bits in one place
         uint h2 = MurmurHash3(bytes, h1);
 
         for (int i = 0; i < hashCount; i++)
