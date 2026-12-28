@@ -43,6 +43,9 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     // The step the left panel last scrolled to
     private int _scrolledTo;
 
+    // Where the list of steps ended when it was last drawn
+    private int _stepsBottom;
+
     // The step the camera last moved to
     private MemTableStep? _followedStep;
 
@@ -61,7 +64,8 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         if (wheel != 0 && CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, uiState.ScreenHeight)))
         {
             _leftPanelCamera.Offset.Y += wheel * 20;
-            _leftPanelCamera.Offset.Y = Clamp(_leftPanelCamera.Offset.Y, -uiState.ScreenHeight, 0);
+            var lowest = Math.Min(0, uiState.ScreenHeight - StepPlayer.Height - _stepsBottom);
+            _leftPanelCamera.Offset.Y = Clamp(_leftPanelCamera.Offset.Y, lowest, 0);
         }
 
         HandleMemTableInput();
@@ -247,6 +251,8 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
                 DrawStep(i, y, width);
                 y += LineHeight;
             }
+
+            _stepsBottom = y;
 
         EndScissorMode();
     }
