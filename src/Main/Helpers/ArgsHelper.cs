@@ -17,7 +17,8 @@ public static class ArgsHelper
     
     public static ProgramOptions? ParseArgs(string[] args)
     {
-        var defaultDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        // DoNotVerify: a new Linux account does not have this folder yet, and the path would be empty
+        var defaultDataPath = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
         
         Option<int> maxMemTableCount = new("--max-count")
         {
