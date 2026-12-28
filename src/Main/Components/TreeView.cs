@@ -51,14 +51,17 @@ public class TreeView(Font font)
         DrawCircle(circleX, circleY, radius, nodeColor);
         DrawRing(new Vector2(circleX, circleY), radius - 1, radius, 0, 360, 32, node.IsTombstone ? Palette.Deleted : Palette.Border);
 
-        var textWidth = MeasureTextEx(font, $"{node.Key}", fontSize, 2).X;
+        // Long keys get a smaller font, so they stay inside the circle
+        var fullWidth = MeasureTextEx(font, $"{node.Key}", fontSize, 2).X;
+        var scale = Math.Min(1, (2 * radius - 2) / fullWidth);
+        var textWidth = fullWidth * scale;
 
-        DrawTextEx(font, $"{node.Key}", new(circleX - textWidth / 2f, circleY - fontSize / 2f), fontSize, 2,
+        DrawTextEx(font, $"{node.Key}", new(circleX - textWidth / 2f, circleY - fontSize * scale / 2f), fontSize * scale, 2 * scale,
             Palette.Text);
 
         if (node.IsTombstone)
         {
-            DrawLineEx(new Vector2(circleX - textWidth / 2f - 2, circleY), new Vector2(circleX + textWidth / 2f + 2, circleY), 2, Palette.Text);
+            DrawLineEx(new Vector2(circleX - textWidth / 2f - 2, circleY), new Vector2(circleX + textWidth / 2f + 2, circleY), 2 * scale, Palette.Text);
 
             var labelWidth = MeasureTextEx(font, "deleted", 14, 1).X;
             DrawTextEx(font, "deleted", new Vector2(circleX - labelWidth / 2f, circleY + radius + 3), 14, 1, Palette.Deleted);
