@@ -115,7 +115,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
             _refusal = [];
         }
         
-        if (IsKeyPressed(KeyboardKey.Backspace) && uiState.Input.Length > 0)
+        if ((IsKeyPressed(KeyboardKey.Backspace) || IsKeyPressedRepeat(KeyboardKey.Backspace)) && uiState.Input.Length > 0)
         {
             uiState.Input = uiState.Input[..^1];
             _refusal = [];
