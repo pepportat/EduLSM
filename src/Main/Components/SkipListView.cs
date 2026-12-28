@@ -57,7 +57,10 @@ public class SkipListView(Font font)
             }
         }
 
-        DrawHighlight(list, step, columns);
+        if (GetHighlight(list, step) is { } highlight)
+        {
+            DrawRectangleLinesEx(highlight, 3, GetStepNodeColor(step.Kind));
+        }
 
         foreach (var node in list.Nodes)
         {
@@ -99,21 +102,39 @@ public class SkipListView(Font font)
     }
 
     /// <summary>
-    /// Marks one box when the step is on a level, and the whole node when it is not
+    /// Moves the camera sideways just enough to show the box that the step marks, and the one after it
     /// </summary>
-    private static void DrawHighlight(SkipListSnapshot list, MemTableStep step, Dictionary<int, int> columns)
+    public static void Follow(SkipListSnapshot list, MemTableStep step, ref Camera2D camera, int screenWidth)
     {
-        if (step.Key is null && step.Level is null)
+        if (GetHighlight(list, step) is not { } highlight)
         {
             return;
         }
 
-        var column = step.Key is null ? 0 : columns[step.Key.Value];
+        var left = GetScreenToWorld2D(new Vector2(UIState.LeftPanelWidth, 0), camera).X;
+        var right = GetScreenToWorld2D(new Vector2(screenWidth, 0), camera).X;
+
+        var tooFarRight = highlight.X + highlight.Width + ColumnWidth + 10 - right;
+        var tooFarLeft = left + 20 - highlight.X;
+
+        if (tooFarLeft > 0) camera.Target.X -= tooFarLeft;
+        else if (tooFarRight > 0) camera.Target.X += tooFarRight;
+    }
+
+    /// <returns>One box when the step is on a level, the whole node when it is not, or null when it marks nothing</returns>
+    private static Rectangle? GetHighlight(SkipListSnapshot list, MemTableStep step)
+    {
+        if (step.Key is null && step.Level is null)
+        {
+            return null;
+        }
+
+        var column = step.Key is null ? 0 : list.Nodes.TakeWhile(n => n.Key != step.Key).Count() + 1;
         var area = step.Level is not null
             ? Box(column, step.Level.Value)
             : Tower(column, list.Nodes.First(n => n.Key == step.Key).Height);
 
-        DrawRectangleLinesEx(new Rectangle(area.X - 5, area.Y - 5, area.Width + 10, area.Height + 10), 3, GetStepNodeColor(step.Kind));
+        return new Rectangle(area.X - 5, area.Y - 5, area.Width + 10, area.Height + 10);
     }
 
     private void DrawValueOnHover(SkipListTower node, int column, Camera2D camera)

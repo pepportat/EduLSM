@@ -41,6 +41,9 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     // The step the left panel last scrolled to
     private int _scrolledTo;
 
+    // The step the camera last moved to
+    private MemTableStep? _followedStep;
+
     // Why the last insert or delete was refused, or empty
     private string[] _refusal = [];
     
@@ -67,6 +70,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 
         HandleMemTableInput();
         _player.Update();
+        FollowStep();
 
         BeginMode2D(_memTableCamera);
             Rlgl.PushMatrix();
@@ -262,6 +266,24 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     {
         var offset = Math.Max(_leftPanelCamera.Offset.Y, KeyInput.Bottom - top);
         _leftPanelCamera.Offset.Y = Math.Min(offset, uiState.ScreenHeight - StepPlayer.Height - bottom);
+    }
+
+    /// <summary>
+    /// Keeps the marked box of a long skip list in view. Only a new step moves the camera, so panning still works.
+    /// </summary>
+    private void FollowStep()
+    {
+        if (!TryGetCurrentStep(out var step) || ReferenceEquals(step, _followedStep))
+        {
+            return;
+        }
+
+        _followedStep = step;
+
+        if (step.Snapshot is SkipListSnapshot skipList)
+        {
+            SkipListView.Follow(skipList, step, ref _memTableCamera, uiState.ScreenWidth);
+        }
     }
 
     private void DrawSnapshot()
