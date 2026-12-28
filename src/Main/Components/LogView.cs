@@ -33,7 +33,7 @@ public class LogView(Font font)
         {
             cellsX += EarlierWidth;
             shown = FittingCells(width - LabelWidth - EarlierWidth);
-            DrawTextEx(font, $"+{records.Count - shown} earlier", new Vector2(x + LabelWidth, Y + 8), FontSize, 1, Palette.QuietText);
+            DrawTextEx(font, $"{records.Count - shown} earlier", new Vector2(x + LabelWidth, Y + 8), FontSize, 1, Palette.QuietText);
         }
 
         for (var i = 0; i < shown; i++)
