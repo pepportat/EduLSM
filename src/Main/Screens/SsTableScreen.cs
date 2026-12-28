@@ -20,7 +20,6 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
     private const int CardSpacing = CardWidth + CardGap;
     private const int StartX = 20;
     private const int StartY = 20;
-    private const int FooterHeight = 32;
     private const int FontSize = 16;
     private const int RowHeight = 22;
     private const int SectionPadding = 10;
@@ -48,7 +47,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
     public void Draw()
     {
         HandleCamera(ref _ssTableCamera, StartCamera,
-            new Rectangle(0, ActionBar.Bottom, uiState.ScreenWidth, uiState.ScreenHeight - ActionBar.Bottom - FooterHeight));
+            new Rectangle(0, ActionBar.Bottom, uiState.ScreenWidth, uiState.ScreenHeight - ActionBar.Bottom - UIState.FooterHeight));
 
         BeginMode2D(_ssTableCamera);
             Rlgl.PushMatrix();
@@ -431,9 +430,9 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
     
     private void DrawFooter()
     {
-        var y = uiState.ScreenHeight - FooterHeight;
+        var y = uiState.ScreenHeight - UIState.FooterHeight;
 
-        DrawRectangle(0, y, uiState.ScreenWidth, FooterHeight, Palette.Bar);
+        DrawRectangle(0, y, uiState.ScreenWidth, UIState.FooterHeight, Palette.Bar);
         DrawLine(0, y, uiState.ScreenWidth, y, Palette.Line);
         DrawTextEx(font, $"Data folder: {dataPath}", new Vector2(StartX, y + 8), FontSize, 1, Palette.QuietText);
 

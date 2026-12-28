@@ -58,7 +58,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     public void Draw()
     {
         HandleCamera(ref _memTableCamera, StartCamera, new Rectangle(UIState.LeftPanelWidth, ActionBar.Bottom,
-            uiState.ScreenWidth - UIState.LeftPanelWidth, uiState.ScreenHeight - ActionBar.Bottom));
+            uiState.ScreenWidth - UIState.LeftPanelWidth, uiState.ScreenHeight - ActionBar.Bottom - UIState.FooterHeight));
 
         var wheel = GetMouseWheelMove();
         if (wheel != 0 && CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, uiState.ScreenHeight)))
@@ -104,9 +104,12 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
                 new Vector2(UIState.LeftPanelWidth + 10, ActionBar.Bottom + 10), 18, 1, Palette.QuietText);
         }
 
+        var footerY = uiState.ScreenHeight - UIState.FooterHeight;
+        DrawRectangle(UIState.LeftPanelWidth, footerY, uiState.ScreenWidth - UIState.LeftPanelWidth, UIState.FooterHeight, Palette.Bar);
+        DrawLine(UIState.LeftPanelWidth, footerY, uiState.ScreenWidth, footerY, Palette.Line);
         DrawTextEx(font,
             "Drag to pan. Wheel to zoom. Home resets the view. Hover a key for its value. Up and Down change the step.",
-            new Vector2(UIState.LeftPanelWidth + 10, uiState.ScreenHeight - 26), 16, 1, Palette.QuietText);
+            new Vector2(UIState.LeftPanelWidth + 10, footerY + 8), 16, 1, Palette.QuietText);
     }
 
     private void HandleMemTableInput()

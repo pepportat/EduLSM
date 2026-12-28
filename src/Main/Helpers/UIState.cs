@@ -8,6 +8,7 @@ public class UIState
 {
     public const int MaxInputChars = 5;
     public const int LeftPanelWidth = 400;
+    public const int FooterHeight = 32;
     
     public int ScreenMiddleX { get; set; } = 600;
     public int ScreenWidth { get; set; } = 1200;
