@@ -21,6 +21,7 @@ class Program
         
         SetConfigFlags(ConfigFlags.ResizableWindow | ConfigFlags.Msaa4xHint);
         InitWindow(uiState.ScreenWidth, uiState.ScreenHeight, "Edu LSM");
+        SetWindowMinSize(1150, 700); // the bars and the start screen do not fit in less
         SetExitKey(KeyboardKey.Null); // raylib closes the window on Escape by default
         var font = LoadFont(Path.Combine(AppContext.BaseDirectory, "resources", "Roboto-Medium.ttf"));
         SetTextureFilter(font.Texture, TextureFilter.Bilinear);
