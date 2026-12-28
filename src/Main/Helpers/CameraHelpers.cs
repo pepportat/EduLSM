@@ -6,7 +6,31 @@ namespace Main.Helpers;
 
 public static class CameraHelpers
 {
-    public static void HandleCameraZoom(ref Camera2D camera, float delta, float zoomScale = 0.2f, float zoomMin = 0.1f, float zoomMax = 10.0f)
+    /// <summary>
+    /// Zooms and pans while the mouse is over the canvas. Home goes back to the start.
+    /// </summary>
+    public static void HandleCamera(ref Camera2D camera, Camera2D start, Rectangle canvas)
+    {
+        if (IsKeyPressed(KeyboardKey.Home))
+        {
+            camera = start;
+        }
+
+        if (!CheckCollisionPointRec(GetMousePosition(), canvas)) return;
+
+        var wheel = GetMouseWheelMove();
+        if (wheel != 0)
+        {
+            HandleCameraZoom(ref camera, wheel);
+        }
+
+        if (IsMouseButtonDown(MouseButton.Left))
+        {
+            HandleCameraPan(ref camera);
+        }
+    }
+
+    private static void HandleCameraZoom(ref Camera2D camera, float delta, float zoomScale = 0.2f, float zoomMin = 0.1f, float zoomMax = 10.0f)
     {
         var mouseWorldPos = GetScreenToWorld2D(GetMousePosition(), camera);
 
@@ -18,7 +42,7 @@ public static class CameraHelpers
         camera.Zoom = Clamp((float)Math.Exp(Math.Log(camera.Zoom) + scale), zoomMin, zoomMax);
     }
 
-    public static void HandleCameraPan(ref Camera2D camera)
+    private static void HandleCameraPan(ref Camera2D camera)
     {
         var delta = GetMouseDelta();
 

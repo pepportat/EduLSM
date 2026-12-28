@@ -27,11 +27,13 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
     private const int BitCellSize = 10;
     private const double CleanupDelay = 0.5; // seconds
     
-    private Camera2D _ssTableCamera = new()
+    private static readonly Camera2D StartCamera = new()
     {
         Offset = new Vector2(0, ActionBar.Bottom), // room for the bars
         Zoom = 1.0f
     };
+
+    private Camera2D _ssTableCamera = StartCamera;
 
     // Set after Compact and cleared by Cleanup. Its inputs stay on screen in between.
     private CompactionVisualizerData? _compactionVisualizerData;
@@ -45,17 +47,9 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
 
     public void Draw()
     {
-        var wheel = GetMouseWheelMove();
-        if (wheel != 0)
-        {
-            HandleCameraZoom(ref _ssTableCamera, wheel);
-        }
-        
-        if (IsMouseButtonDown(MouseButton.Left))
-        {
-            HandleCameraPan(ref _ssTableCamera);
-        }
-        
+        HandleCamera(ref _ssTableCamera, StartCamera,
+            new Rectangle(0, ActionBar.Bottom, uiState.ScreenWidth, uiState.ScreenHeight - ActionBar.Bottom - FooterHeight));
+
         BeginMode2D(_ssTableCamera);
             Rlgl.PushMatrix();
                 Rlgl.Translatef(-500, 4500, 0);
@@ -90,7 +84,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
                 new Vector2(StartX, ActionBar.Bottom + StartY), 18, 1, Palette.QuietText);
         }
 
-        DrawDataPath();
+        DrawFooter();
     }
 
     private int DrawSsTableTier(int x, int y, List<SsTable> ssTables, int tier)
@@ -414,12 +408,16 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
         );
     }
     
-    private void DrawDataPath()
+    private void DrawFooter()
     {
         var y = uiState.ScreenHeight - FooterHeight;
 
         DrawRectangle(0, y, uiState.ScreenWidth, FooterHeight, Palette.Bar);
         DrawLine(0, y, uiState.ScreenWidth, y, Palette.Line);
         DrawTextEx(font, $"Data folder: {dataPath}", new Vector2(StartX, y + 8), FontSize, 1, Palette.QuietText);
+
+        const string help = "Drag to pan. Wheel to zoom. Home resets the view.";
+        var helpWidth = MeasureTextEx(font, help, FontSize, 1).X;
+        DrawTextEx(font, help, new Vector2(uiState.ScreenWidth - StartX - helpWidth, y + 8), FontSize, 1, Palette.QuietText);
     }
 }

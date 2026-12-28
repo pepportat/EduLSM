@@ -18,11 +18,13 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 {
     private const int LineHeight = 26;
 
-    private Camera2D _memTableCamera = new()
+    private static readonly Camera2D StartCamera = new()
     {
         Offset = new Vector2(0, ActionBar.Bottom + 30), // room for the bars and the log row
         Zoom = 1.0f
     };
+
+    private Camera2D _memTableCamera = StartCamera;
 
     private Camera2D _leftPanelCamera = new()
     {
@@ -49,23 +51,14 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
     
     public void Draw()
     {
-        if (IsMouseButtonDown(MouseButton.Left) && !CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, uiState.ScreenHeight)))
-        {
-           HandleCameraPan(ref _memTableCamera);
-        }
+        HandleCamera(ref _memTableCamera, StartCamera, new Rectangle(UIState.LeftPanelWidth, ActionBar.Bottom,
+            uiState.ScreenWidth - UIState.LeftPanelWidth, uiState.ScreenHeight - ActionBar.Bottom));
 
         var wheel = GetMouseWheelMove();
-        if (wheel != 0)
+        if (wheel != 0 && CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, uiState.ScreenHeight)))
         {
-            if (CheckCollisionPointRec(GetMousePosition(), new Rectangle(0, 0, UIState.LeftPanelWidth, uiState.ScreenHeight)))
-            {
-                _leftPanelCamera.Offset.Y += wheel * 20;
-                _leftPanelCamera.Offset.Y = Clamp(_leftPanelCamera.Offset.Y, -uiState.ScreenHeight, 0);
-            }
-            else
-            {
-                HandleCameraZoom(ref _memTableCamera, wheel);
-            }
+            _leftPanelCamera.Offset.Y += wheel * 20;
+            _leftPanelCamera.Offset.Y = Clamp(_leftPanelCamera.Offset.Y, -uiState.ScreenHeight, 0);
         }
 
         HandleMemTableInput();
@@ -105,7 +98,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         }
 
         DrawTextEx(font,
-            "Drag to pan. Wheel to zoom. Hover a key for its value. Up and Down change the step.",
+            "Drag to pan. Wheel to zoom. Home resets the view. Hover a key for its value. Up and Down change the step.",
             new Vector2(UIState.LeftPanelWidth + 10, uiState.ScreenHeight - 26), 16, 1, Palette.QuietText);
     }
 
