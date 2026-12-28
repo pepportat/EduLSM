@@ -92,7 +92,7 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
 
         if (TryGetCurrentStep(out var currentStep))
         {
-            DrawTextEx(font, currentStep.Description, new Vector2(UIState.LeftPanelWidth + 10, ActionBar.Bottom + 10), 20, 2, Palette.Text);
+            DrawTextEx(font, StepText(currentStep), new Vector2(UIState.LeftPanelWidth + 10, ActionBar.Bottom + 10), 20, 2, Palette.Text);
         }
         else if (engine.MemTableCount == 0)
         {
@@ -208,6 +208,19 @@ public class MemTableScreen(UIState uiState, LsmEngine engine, StepRecorder reco
         
         step = null!;
         return false;
+    }
+
+    /// <summary>
+    /// The text above the canvas. When the memtable does not have the key, it also says which tier does.
+    /// </summary>
+    private string StepText(MemTableStep step)
+    {
+        if (step.Kind != StepKind.SearchMiss || uiState.LastSearch is not { FoundIn: { } table } search)
+        {
+            return step.Description;
+        }
+
+        return $"{step.Description}, but {(search.Value is null ? "deleted" : "found")} in tier {table.Tier} (press Tab)";
     }
 
     private void DrawLeftPanel(int width)
