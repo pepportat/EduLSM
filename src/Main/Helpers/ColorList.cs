@@ -6,7 +6,7 @@ public static class ColorList
 {
     public static readonly List<Color> Colors = [
         new(125, 211, 252, 255), // sky
-        new(251, 191, 36, 255),  // amber
+        new(249, 168, 212, 255), // pink
         new(196, 181, 253, 255)  // violet
     ];
 }
