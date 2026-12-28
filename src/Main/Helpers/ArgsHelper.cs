@@ -26,8 +26,9 @@ public static class ArgsHelper
         };
         maxMemTableCount.Validators.Add(result =>
         {
-            if (result.GetValue(maxMemTableCount) < MinMemTableCount ||
-                result.GetValue(maxMemTableCount) > MaxMemTableCount)
+            // Text that is not a number already gets an error from the parser
+            if (result.Tokens is [var token] && int.TryParse(token.Value, out var count) &&
+                count is < MinMemTableCount or > MaxMemTableCount)
             {
                 result.AddError($"Value must be between {MinMemTableCount} and {MaxMemTableCount}");
             }
@@ -44,6 +45,14 @@ public static class ArgsHelper
             Description = "Data structure of the memtable.",
             DefaultValueFactory = _ => MemTableKind.RedBlackTree
         };
+        memTable.Validators.Add(result =>
+        {
+            // The parser accepts any number as an enum value
+            if (result.Tokens is [var token] && int.TryParse(token.Value, out _))
+            {
+                result.AddError($"Memtable must be {string.Join(" or ", Enum.GetNames<MemTableKind>())}");
+            }
+        });
 
         RootCommand rootCommand = new("LSM Engine")
         {
