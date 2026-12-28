@@ -38,13 +38,13 @@ public class LogView(Font font)
 
         for (var i = 0; i < shown; i++)
         {
-            DrawCell(records[records.Count - shown + i], cellsX + i * CellStep);
+            DrawCell(records[records.Count - shown + i], cellsX + i * CellStep, x + width);
         }
     }
 
     private static int FittingCells(int width) => Math.Max(0, width / CellStep);
 
-    private void DrawCell(Kvp record, int x)
+    private void DrawCell(Kvp record, int x, int rowRight)
     {
         var cell = new Rectangle(x, Y + Padding, CellWidth, Height - 2 * Padding);
         DrawRectangleRec(cell, record.IsTombStoned ? Palette.DeleteRecord : Palette.Node);
@@ -59,7 +59,7 @@ public class LogView(Font font)
 
         if (CheckCollisionPointRec(GetMousePosition(), cell))
         {
-            Tooltip.Draw(record.IsTombStoned ? "Deleted" : record.Value, cell.X, Y + Height + 4, font);
+            Tooltip.Draw(record.IsTombStoned ? "Deleted" : record.Value, cell.X, Y + Height + 4, font, rowRight);
         }
     }
 }
