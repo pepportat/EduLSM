@@ -16,7 +16,7 @@ public static class Button
     public static void DrawActionButton(UIState uiState, string label, bool enabled, Font font, Action onClick)
     {
         var area = new Rectangle(uiState.ScreenWidth - ActionWidth - 10, ActionBar.Top + 10, ActionWidth, ActionHeight);
-        Draw(uiState, area, label, 20, enabled ? Palette.Action : Palette.Node, enabled, font, onClick);
+        Draw(uiState, area, label, 20, Palette.Action, enabled, font, onClick);
     }
 
     public static void Draw(UIState uiState, Rectangle area, string label, int fontSize, bool enabled, Font font, Action onClick) =>
@@ -27,8 +27,9 @@ public static class Button
         var hovered = CheckCollisionPointRec(GetMousePosition(), area);
         var size = MeasureTextEx(font, label, fontSize, 1);
 
-        DrawRectangleRec(area, fill);
-        DrawRectangleLinesEx(area, 1, hovered && enabled ? Palette.Text : Palette.Border);
+        // A disabled button has no fill, so only the buttons that work look raised
+        if (enabled) DrawRectangleRec(area, fill);
+        DrawRectangleLinesEx(area, 1, !enabled ? Palette.Line : hovered ? Palette.Text : Palette.Border);
         DrawTextEx(font, label, new Vector2(area.X + (area.Width - size.X) / 2, area.Y + (area.Height - size.Y) / 2), fontSize, 1,
             enabled ? Palette.Text : Palette.QuietText);
 
