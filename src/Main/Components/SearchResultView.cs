@@ -52,7 +52,7 @@ public class SearchResultView(Font font)
         }
     }
 
-    private static string Title(LookupResult result)
+    public static string Title(LookupResult result)
     {
         if (result.Newest is not { } entry)
         {

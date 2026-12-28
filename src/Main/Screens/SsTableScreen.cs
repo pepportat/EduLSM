@@ -68,6 +68,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
         EndMode2D();
         
         ActionBar.Draw(0, uiState.ScreenWidth, CompactText(), Palette.Text, font);
+        DrawSearchTitle();
 
         if (_compactionVisualizerData is null)
         {
@@ -354,6 +355,26 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Says which key the marks on the tables are about, to the left of the button
+    /// </summary>
+    private void DrawSearchTitle()
+    {
+        if (uiState.LastSearch is not { } search)
+        {
+            return;
+        }
+
+        const int fontSize = 18;
+        const int buttonRoom = 130;
+
+        var text = $"Search for {SearchResultView.Title(search)}";
+        var width = MeasureTextEx(font, text, fontSize, 1).X;
+        var position = new Vector2(uiState.ScreenWidth - buttonRoom - width, (ActionBar.Top + ActionBar.Bottom - fontSize) / 2f);
+
+        DrawTextEx(font, text, position, fontSize, 1, SearchResultView.ColorOf(search, Palette.Warning));
     }
 
     private string CompactText()
