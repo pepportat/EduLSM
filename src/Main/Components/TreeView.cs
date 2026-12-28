@@ -19,7 +19,7 @@ public class TreeView(Font font)
 
         if (step.Key is not null && layout.TryGetValue(step.Key.Value, out var node))
         {
-            DrawRing(new Vector2((int)node.Position.X, (int)node.Position.Y), 24, 28, 0, 360, 32, GetStepNodeColor(step.Kind));
+            DrawRing(new Vector2((int)node.Position.X, (int)node.Position.Y), 22, 28, 0, 360, 32, GetStepNodeColor(step.Kind));
         }
     }
 
