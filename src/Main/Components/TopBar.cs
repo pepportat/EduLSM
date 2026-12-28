@@ -16,7 +16,7 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
 
     private const int TabPadding = 18;
     private const int TabFontSize = 20;
-    private const int PathMargin = 20;
+    private const int PathMargin = 10;
     private const int BoxHeight = 44;
     private const int BoxPadding = 10;
     private const int BoxFontSize = 16;
@@ -77,9 +77,10 @@ public class TopBar(UIState uiState, LsmEngine engine, Font font)
 
         var widths = places.Select(p => (int)MeasureTextEx(font, p.Text, BoxFontSize, 1).X + 2 * BoxPadding).ToArray();
 
-        // The arrows share the room that the boxes leave
-        var x = UIState.LeftPanelWidth + PathMargin;
-        var arrowWidth = Math.Max(20, (uiState.ScreenWidth - PathMargin - x - widths.Sum()) / (places.Length - 1));
+        // The arrows share the room that the boxes leave. The path always ends right above the action button.
+        var room = uiState.ScreenWidth - UIState.LeftPanelWidth - 2 * PathMargin - widths.Sum();
+        var arrowWidth = Math.Max(20, room / (places.Length - 1));
+        var x = UIState.LeftPanelWidth + PathMargin + room % (places.Length - 1);
 
         for (var i = 0; i < places.Length; i++)
         {

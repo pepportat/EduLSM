@@ -12,7 +12,7 @@ public class StepPlayer(UIState uiState, StepRecorder recorder, Font font)
 {
     public const int Height = 92;
 
-    private const int Padding = 10;
+    private const int Padding = 12;
     private const int Gap = 8;
     private const int ButtonHeight = 40;
     private const int SmallButtonWidth = 50;

@@ -18,7 +18,7 @@ public class SsTableScreen(UIState uiState, LsmEngine engine, string dataPath, F
     private const int CardWidth = 340;
     private const int CardGap = 40;
     private const int CardSpacing = CardWidth + CardGap;
-    private const int StartX = 20;
+    private const int StartX = 10;
     private const int StartY = 20;
     private const int FontSize = 16;
     private const int RowHeight = 22;
