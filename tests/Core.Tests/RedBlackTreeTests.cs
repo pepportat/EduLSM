@@ -20,9 +20,27 @@ public class RedBlackTreeTests
         Assert.Equal(
             [
                 StepKind.InsertStart, StepKind.InsertTraverse, StepKind.InsertTraverse, StepKind.InsertAttach,
-                StepKind.FixupCase, StepKind.Recolor, StepKind.Recolor, StepKind.Rotation, StepKind.Recolor
+                StepKind.FixupCase, StepKind.Recolor, StepKind.Recolor, StepKind.Rotation
             ],
             recorder.Steps.Select(s => s.Kind));
+    }
+
+    [Fact]
+    public void Reports_a_root_recolor_only_when_the_root_was_red()
+    {
+        var recorder = new StepList();
+        var tree = new RedBlackTree(recorder);
+        var recolored = new List<int>();
+
+        for (var key = 1; key <= 4; key++)
+        {
+            recorder.Steps.Clear();
+            tree.Add(key, "");
+            if (recorder.Steps.Any(s => s.Description.StartsWith("Recolor root"))) recolored.Add(key);
+        }
+
+        // 1 is the first key. 4 has a red uncle, so the root is recolored to red and back.
+        Assert.Equal([1, 4], recolored);
     }
 
     /// <summary>

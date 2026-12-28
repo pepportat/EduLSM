@@ -272,6 +272,9 @@ public class RedBlackTree : IMemTable
                 }
             }
         }
+
+        if (_root.Color == NodeColor.Black) return;
+
         _root.Color = NodeColor.Black;
         _trace?.OnStep(new MemTableStep(StepKind.Recolor, "Recolor root:-> BLACK", _root.Key, Snapshot()));
     }
