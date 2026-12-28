@@ -218,13 +218,13 @@ public class RedBlackTree : IMemTable
                 _trace?.OnStep(new MemTableStep(StepKind.FixupCase, "Case 1: the uncle is red, so recolor", node.Parent.Parent.Key, Snapshot()));
                 
                 node.Parent.Color = NodeColor.Black;
-                _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, Snapshot()));
+                _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}] to black", node.Parent.Key, Snapshot()));
                 
                 uncle.Color = NodeColor.Black;
-                _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor uncle [{uncle.Key}]:->BLACK", uncle.Key, Snapshot()));
+                _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor uncle [{uncle.Key}] to black", uncle.Key, Snapshot()));
                 
                 node.Parent.Parent.Color = NodeColor.Red;
-                _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}]:->RED", node.Parent.Parent.Key, Snapshot()));
+                _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}] to red", node.Parent.Parent.Key, Snapshot()));
                 
                 node = node.Parent.Parent;
             }
@@ -244,10 +244,10 @@ public class RedBlackTree : IMemTable
                     
                     
                     node.Parent.Color = NodeColor.Black;
-                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, Snapshot()));
+                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}] to black", node.Parent.Key, Snapshot()));
                     
                     node.Parent.Parent.Color = NodeColor.Red;
-                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}]:->RED", node.Parent.Parent.Key, Snapshot()));
+                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}] to red", node.Parent.Parent.Key, Snapshot()));
                     
                     RotateRight(node.Parent.Parent);
                 }
@@ -263,10 +263,10 @@ public class RedBlackTree : IMemTable
                     _trace?.OnStep(new MemTableStep(StepKind.FixupCase, $"Case 3: straight line, rotate [{node.Parent.Parent.Key}]", node.Parent.Parent.Key, Snapshot()));
                     
                     node.Parent.Color = NodeColor.Black;
-                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}]:->BLACK", node.Parent.Key, Snapshot()));
+                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor parent [{node.Parent.Key}] to black", node.Parent.Key, Snapshot()));
                     
                     node.Parent.Parent.Color = NodeColor.Red;
-                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}]:->RED", node.Parent.Parent.Key, Snapshot()));
+                    _trace?.OnStep(new MemTableStep(StepKind.Recolor, $"Recolor grandparent [{node.Parent.Parent.Key}] to red", node.Parent.Parent.Key, Snapshot()));
                     
                     RotateLeft(node.Parent.Parent);
                 }
@@ -276,7 +276,7 @@ public class RedBlackTree : IMemTable
         if (_root.Color == NodeColor.Black) return;
 
         _root.Color = NodeColor.Black;
-        _trace?.OnStep(new MemTableStep(StepKind.Recolor, "Recolor root:-> BLACK", _root.Key, Snapshot()));
+        _trace?.OnStep(new MemTableStep(StepKind.Recolor, "Recolor root to black", _root.Key, Snapshot()));
     }
     
     private void RotateLeft(RedBlackNode node)
@@ -300,7 +300,7 @@ public class RedBlackTree : IMemTable
 
         right.Left = node;
         node.Parent = right;
-        _trace?.OnStep(new MemTableStep(StepKind.Rotation, $"LEFT-ROTATE on [{node.Key}]", node.Key, Snapshot()));
+        _trace?.OnStep(new MemTableStep(StepKind.Rotation, $"Rotate left on [{node.Key}]", node.Key, Snapshot()));
     }
 
     private void RotateRight(RedBlackNode node)
@@ -328,7 +328,7 @@ public class RedBlackTree : IMemTable
 
         left.Right = node;
         node.Parent = left;
-        _trace?.OnStep(new MemTableStep(StepKind.Rotation, $"RIGHT-ROTATE on [{node.Key}]", node.Key, Snapshot()));
+        _trace?.OnStep(new MemTableStep(StepKind.Rotation, $"Rotate right on [{node.Key}]", node.Key, Snapshot()));
     }
     
     private RedBlackNode FindNode(int key)
